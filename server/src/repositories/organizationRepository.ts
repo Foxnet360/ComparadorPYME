@@ -196,14 +196,20 @@ export async function getUserOrganization(
     .from('organization_members')
     .select('*')
     .eq('user_id', userId)
-    .order('created_at', { ascending: false })
-    .limit(1);
+    .order('created_at', { ascending: false });
 
   if (memberError || !members || members.length === 0) {
     return null;
   }
 
-  const typedMember = members[0] as unknown as OrganizationMemberRecord;
+  const activeMembers = (members as unknown as OrganizationMemberRecord[]).filter(
+    (m) => !m.status || m.status === 'ACTIVE'
+  );
+  if (activeMembers.length === 0) {
+    return null;
+  }
+
+  const typedMember = activeMembers[0]!;
   const org = await getOrganizationById(typedMember.org_id);
   if (!org) {
     return null;
@@ -317,6 +323,12 @@ export async function updateAuthUser(
     user_metadata: newMetadata,
     app_metadata: newAppMetadata,
   };
+
+  if (updates.status === 'SUSPENDED' || updates.status === 'INACTIVE') {
+    (authUpdatePayload as Record<string, unknown>).ban_duration = '876000h';
+  } else if (updates.status === 'ACTIVE') {
+    (authUpdatePayload as Record<string, unknown>).ban_duration = 'none';
+  }
 
   if (updates.email !== undefined && updates.email !== existing.email) {
     authUpdatePayload.email = updates.email;

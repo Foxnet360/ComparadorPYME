@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { AuthenticationError } from '../errors';
-import { createSupabaseAnonClient, createSupabaseClient } from '../config/database';
+import { supabase, createSupabaseAnonClient, createSupabaseClient } from '../config/database';
 
 interface JwtUserPayload {
   sub?: string;
@@ -17,6 +17,7 @@ interface JwtUserPayload {
     role?: string;
     org_id?: string;
     orgId?: string;
+    status?: string;
   };
   user_metadata?: {
     role?: string;
@@ -72,6 +73,10 @@ function normalizeRole(rawRole?: string): UserRole {
  * user_metadata is client-writable in Supabase Auth, so role escalation via user_metadata is rejected.
  */
 function buildUserFromPayload(decoded: JwtUserPayload): AuthenticatedUser {
+  if (decoded.app_metadata?.status === 'SUSPENDED' || decoded.app_metadata?.status === 'INACTIVE') {
+    throw new AuthenticationError('La cuenta de usuario se encuentra suspendida o inactiva');
+  }
+
   // Authoritative claims set by admin/server
   const orgId =
     decoded.app_metadata?.org_id || decoded.app_metadata?.orgId || decoded.org_id || decoded.orgId;
@@ -310,6 +315,60 @@ export async function verifyToken(token: string): Promise<AuthenticatedUser | nu
   return null;
 }
 
+const ACCOUNT_STATUS_CACHE_TTL_MS = 60 * 1000;
+const accountStatusCache = new Map<string, { status: string; expiresAt: number }>();
+
+export function setCachedUserAccountStatus(
+  userId: string,
+  status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED'
+): void {
+  accountStatusCache.set(userId, {
+    status,
+    expiresAt: Date.now() + ACCOUNT_STATUS_CACHE_TTL_MS,
+  });
+}
+
+export function clearUserAccountStatusCache(): void {
+  accountStatusCache.clear();
+}
+
+export async function assertActiveAccountStatus(user: AuthenticatedUser): Promise<void> {
+  if (user.role === 'super_admin') return;
+
+  const now = Date.now();
+  const cached = accountStatusCache.get(user.id);
+  if (cached && cached.expiresAt > now) {
+    if (cached.status === 'SUSPENDED' || cached.status === 'INACTIVE') {
+      throw new AuthenticationError('La cuenta de usuario se encuentra suspendida o inactiva');
+    }
+    return;
+  }
+
+  try {
+    const sb = supabase || createSupabaseClient();
+    const { data, error } = await sb
+      .from('organization_members')
+      .select('status, org_id')
+      .eq('user_id', user.id);
+
+    if (error || !data || data.length === 0) {
+      setCachedUserAccountStatus(user.id, 'ACTIVE');
+      return;
+    }
+
+    const rows = data as Array<{ status?: string; org_id?: string }>;
+    const relevant = user.orgId ? rows.find((r) => r.org_id === user.orgId) || rows[0] : rows[0];
+    const memberStatus = (relevant?.status || 'ACTIVE').toUpperCase();
+    if (memberStatus === 'SUSPENDED' || memberStatus === 'INACTIVE') {
+      setCachedUserAccountStatus(user.id, memberStatus as 'SUSPENDED' | 'INACTIVE');
+      throw new AuthenticationError('La cuenta de usuario se encuentra suspendida o inactiva');
+    }
+    setCachedUserAccountStatus(user.id, 'ACTIVE');
+  } catch (err) {
+    if (err instanceof AuthenticationError) throw err;
+  }
+}
+
 export const authMiddleware = async (
   req: AuthenticatedRequest,
   _res: Response,
@@ -333,6 +392,7 @@ export const authMiddleware = async (
       throw new AuthenticationError('Invalid or expired token');
     }
 
+    await assertActiveAccountStatus(user);
     req.user = user;
     next();
   } catch (error) {
@@ -354,10 +414,11 @@ export const optionalAuthMiddleware = async (
         try {
           const user = await verifyToken(token);
           if (user) {
+            await assertActiveAccountStatus(user);
             req.user = user;
           }
         } catch {
-          // Invalid token is OK for optional auth
+          // Invalid or suspended token is ignored for optional auth
         }
       }
     }

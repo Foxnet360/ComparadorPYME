@@ -38,6 +38,7 @@ import {
   updateClientLeadStatus,
   listDelegationAudit,
   searchOrgClientDirectory,
+  assertTechnicalClientPermission,
   type CreateClientInput,
   type UpdateClientInput,
   type LeadStatus,
@@ -200,6 +201,7 @@ router.post(
     if (!client) {
       throw new NotFoundError('Client not found');
     }
+    await assertTechnicalClientPermission(userId, client, 'manage', req.user?.role);
     const { sharedWithUserId, permission } = req.body as {
       sharedWithUserId?: string;
       permission?: 'view' | 'edit';
@@ -231,6 +233,7 @@ router.delete(
     if (!client) {
       throw new NotFoundError('Client not found');
     }
+    await assertTechnicalClientPermission(userId, client, 'manage', req.user?.role);
     await unshareClientWithUser({
       clientId: client.id,
       orgId,

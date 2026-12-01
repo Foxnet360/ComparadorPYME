@@ -5,7 +5,12 @@
 
 import { Router } from 'express';
 import crypto from 'crypto';
-import { AuthenticatedRequest, requireUser, requireRole } from '../middleware/auth';
+import {
+  AuthenticatedRequest,
+  requireUser,
+  requireRole,
+  setCachedUserAccountStatus,
+} from '../middleware/auth';
 import { asyncHandler } from '../utils/asyncHandler';
 import { NotFoundError, ForbiddenError, ValidationError, AppError } from '../errors';
 import { supabase } from '../config/database';
@@ -528,6 +533,7 @@ router.put(
       },
       targetMembership.org_id
     );
+    setCachedUserAccountStatus(targetUserId, finalStatus);
 
     // 2. Update auth.users metadata and password
     await updateAuthUser(targetUserId, {
@@ -607,6 +613,7 @@ router.patch(
       { status },
       targetMembership.org_id
     );
+    setCachedUserAccountStatus(targetUserId, status);
 
     await updateAuthUser(targetUserId, { status });
 

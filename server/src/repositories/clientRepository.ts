@@ -8,7 +8,7 @@
  */
 
 import { supabase, handleDbError } from './baseRepository';
-import { ForbiddenError } from '../errors';
+import { ForbiddenError, NotFoundError } from '../errors';
 import type { TablesInsert, TablesUpdate, Json } from '../types/database';
 
 export interface ClientContact {
@@ -96,17 +96,26 @@ export async function createClient(
   return data as unknown as ClientRecord | null;
 }
 
-async function getSharedClientIds(userId: string): Promise<string[]> {
+async function getSharedClientPermissions(userId: string): Promise<Map<string, 'view' | 'edit'>> {
+  const map = new Map<string, 'view' | 'edit'>();
   try {
     const { data, error } = await supabase
       .from('client_shares' as never)
-      .select('client_id')
+      .select('client_id, permission')
       .eq('shared_with_user_id', userId);
-    if (error || !data) return [];
-    return (data as Array<{ client_id: string }>).map((r) => r.client_id);
+    if (error || !data) return map;
+    for (const row of data as Array<{ client_id: string; permission?: string }>) {
+      map.set(row.client_id, row.permission === 'view' ? 'view' : 'edit');
+    }
+    return map;
   } catch {
-    return [];
+    return map;
   }
+}
+
+async function getSharedClientIds(userId: string): Promise<string[]> {
+  const perms = await getSharedClientPermissions(userId);
+  return Array.from(perms.keys());
 }
 
 export async function listClients(
@@ -177,6 +186,36 @@ async function canTechnicalAccessClient(userId: string, client: ClientRecord): P
   return sharedIds.includes(client.id);
 }
 
+/**
+ * Enforces granular permissions ('view' vs 'edit' vs 'manage') for ally_technical users
+ * on shared or delegated clients.
+ */
+export async function assertTechnicalClientPermission(
+  userId: string,
+  client: ClientRecord,
+  required: 'edit' | 'manage',
+  role?: string | null
+): Promise<void> {
+  if (role !== 'ally_technical') return;
+  if (client.assigned_to === userId) return;
+  if (!client.assigned_to && client.user_id === userId) return;
+
+  const sharedPermissions = await getSharedClientPermissions(userId);
+  if (!sharedPermissions.has(client.id)) {
+    throw new NotFoundError('Client not found');
+  }
+
+  if (required === 'manage') {
+    throw new ForbiddenError(
+      'Solo el asesor asignado o un administrador puede eliminar o compartir el cliente'
+    );
+  }
+
+  if (sharedPermissions.get(client.id) !== 'edit') {
+    throw new ForbiddenError('Permiso de solo lectura sobre este cliente');
+  }
+}
+
 export async function getClientById(
   userId: string,
   id: string,
@@ -219,6 +258,7 @@ export async function updateClient(
   if (role === 'ally_technical') {
     const existing = await getClientById(userId, id, orgId, role);
     if (!existing) return null;
+    await assertTechnicalClientPermission(userId, existing, 'edit', role);
   }
 
   const payload: TablesUpdate<'clients'> = { updated_at: new Date().toISOString() };
@@ -255,6 +295,7 @@ export async function deleteClient(
   if (role === 'ally_technical') {
     const existing = await getClientById(userId, id, orgId, role);
     if (!existing) return false;
+    await assertTechnicalClientPermission(userId, existing, 'manage', role);
   }
 
   let query = supabase.from('clients').delete().eq('id', id);
@@ -482,6 +523,7 @@ export async function updateClientLeadStatus(params: {
       params.role
     );
     if (!allowed) return null;
+    await assertTechnicalClientPermission(params.actorUserId, allowed, 'edit', params.role);
   }
 
   const { data: existing } = await supabase
