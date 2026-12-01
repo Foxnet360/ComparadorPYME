@@ -4,7 +4,7 @@ import path from 'path';
 import { structuredClauseExtractor } from '../structuredClauseExtractor';
 
 // Check if PDF files exist
-const EJEMPLOS_DIR = '/home/foxnet360/Documentos/dev/Corredores/comparador-csa/Ejemplos';
+const EJEMPLOS_DIR = path.resolve(__dirname, '../../../../Ejemplos');
 
 const PDF_PATHS = {
   CHUBB: [
@@ -75,9 +75,12 @@ vi.mock('@google/genai', () => ({
 }));
 
 describe('Structured Clause Extraction - Real PDFs', () => {
-  describe('CHUBB', () => {
-    const chubbPdf = PDF_PATHS.CHUBB.find(fileExists);
+  const chubbPdf = PDF_PATHS.CHUBB.find(fileExists);
+  const mapfrePdf = PDF_PATHS.MAPFRE.find(fileExists);
+  const bbvaPdf = PDF_PATHS.BBVA.find(fileExists);
+  const axaPdf = PDF_PATHS.AXA.find(fileExists);
 
+  describe.skipIf(!chubbPdf)('CHUBB', () => {
     it('should find CHUBB clause PDF', () => {
       expect(chubbPdf).toBeDefined();
       if (chubbPdf) {
@@ -122,9 +125,7 @@ describe('Structured Clause Extraction - Real PDFs', () => {
     });
   });
 
-  describe('MAPFRE', () => {
-    const mapfrePdf = PDF_PATHS.MAPFRE.find(fileExists);
-
+  describe.skipIf(!mapfrePdf)('MAPFRE', () => {
     it('should find MAPFRE clause PDF', () => {
       expect(mapfrePdf).toBeDefined();
       if (mapfrePdf) {
@@ -165,9 +166,7 @@ describe('Structured Clause Extraction - Real PDFs', () => {
     });
   });
 
-  describe('BBVA', () => {
-    const bbvaPdf = PDF_PATHS.BBVA.find(fileExists);
-
+  describe.skipIf(!bbvaPdf)('BBVA', () => {
     it('should find BBVA clause PDF', () => {
       expect(bbvaPdf).toBeDefined();
       if (bbvaPdf) {
@@ -204,9 +203,7 @@ describe('Structured Clause Extraction - Real PDFs', () => {
     });
   });
 
-  describe('AXA', () => {
-    const axaPdf = PDF_PATHS.AXA.find(fileExists);
-
+  describe.skipIf(!axaPdf)('AXA', () => {
     it('should find AXA clause PDF', () => {
       expect(axaPdf).toBeDefined();
       if (axaPdf) {

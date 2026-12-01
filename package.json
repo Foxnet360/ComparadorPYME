@@ -112,7 +112,10 @@
       "sh -c 'cd server && npx tsc --noEmit'",
       "npx eslint --fix"
     ],
-    "src/**/*.{ts,tsx}": [
+    "{src,components,pages,services,hooks,contexts,utils}/**/*.{ts,tsx}": [
+      "npx eslint --fix"
+    ],
+    "App.tsx": [
       "npx eslint --fix"
     ],
     "*.{ts,tsx,js,jsx,json,md,css}": [

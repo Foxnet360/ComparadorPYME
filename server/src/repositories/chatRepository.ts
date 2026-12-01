@@ -174,7 +174,7 @@ export const chatRepository = {
    * Save a message to the database
    */
   async saveMessage(threadId: string, message: Omit<ChatMessageDB, 'thread_id'>): Promise<void> {
-    const { error } = await supabase.from('chat_messages' as never).insert({
+    const basePayload = {
       thread_id: threadId,
       role: message.role,
       content: message.content,
@@ -189,7 +189,22 @@ export const chatRepository = {
           ? message.tokens_input + message.tokens_output
           : undefined),
       latency_ms: message.latency_ms,
-    } as never);
+    };
+
+    const { error } = await supabase.from('chat_messages' as never).insert(basePayload as never);
+
+    if (error?.code === '22P02') {
+      const legacyPayload = {
+        ...basePayload,
+        sources_used: Array.isArray(message.sources_used) ? message.sources_used.length : 0,
+      };
+      const { error: retryError } = await supabase
+        .from('chat_messages' as never)
+        .insert(legacyPayload as never);
+      if (!retryError) return;
+      console.error('❌ [chatRepository] Error saving message (legacy fallback):', retryError);
+      throw retryError;
+    }
 
     if (error) {
       console.error('❌ [chatRepository] Error saving message:', error);

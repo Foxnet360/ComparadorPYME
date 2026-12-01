@@ -44,7 +44,7 @@ export const ClauseSelector: React.FC<ClauseSelectorProps> = ({
   onModeChange,
   mode,
   domain,
-  cumplimientoStage,
+  cumplimientoStage: _cumplimientoStage,
 }) => {
   const [documents, setDocuments] = useState<Document[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
