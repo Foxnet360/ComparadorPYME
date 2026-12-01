@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import fs from 'fs';
 import { Type } from '@google/genai';
 import { env } from '../config/env';
 import { getGenAI } from './geminiClient';
@@ -520,6 +521,22 @@ export async function extractQuoteSummaryForCumplimiento(file: {
 }): Promise<CumplimientoExtractedQuote> {
   const extraction = await pdfExtractor.extractTextFromPdf(file.path);
   const cleanText = sanitizeForPostgres(extraction.text || '');
+  const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [];
+  if (
+    (extraction.isScanned || cleanText.trim().length < 80) &&
+    file.path &&
+    fs.existsSync(file.path)
+  ) {
+    const stat = fs.statSync(file.path);
+    if (stat.size > 0 && stat.size <= 20 * 1024 * 1024) {
+      parts.push({
+        inlineData: {
+          mimeType: 'application/pdf',
+          data: fs.readFileSync(file.path).toString('base64'),
+        },
+      });
+    }
+  }
 
   if (env.GEMINI_API_KEY) {
     try {
@@ -538,7 +555,7 @@ ${cleanText.slice(0, 45000)}`;
 
       const response = await genAI.models.generateContent({
         model: env.GEMINI_MODEL,
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        contents: [{ role: 'user', parts: [...parts, { text: prompt }] }],
         config: {
           responseMimeType: 'application/json',
           responseSchema: QUOTE_AUDIT_SCHEMA,

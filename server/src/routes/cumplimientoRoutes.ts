@@ -6,7 +6,7 @@ import { AuthenticatedRequest, requireUser } from '../middleware/auth';
 import { rejectClientSuppliedUserId } from '../middleware/validateRequest';
 import { asyncHandler } from '../utils/asyncHandler';
 import { ValidationError } from '../errors';
-import { validatePdfMagicBytes } from '../middleware/upload';
+import { validateDocxMagicBytes, validatePdfMagicBytes } from '../middleware/upload';
 import { extractPrepolicyFromDocuments } from '../services/governingDocumentExtractor';
 import { getOfficialTrm } from '../services/trmService';
 import { COLOMBIA_SMMLV_2026 } from '../utils/colombianCalendar';
@@ -54,6 +54,42 @@ const pdfUpload = multer({
   },
 });
 
+const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+const governingDocUpload = multer({
+  dest: uploadDir,
+  limits: {
+    fileSize: parseInt(process.env.MAX_FILE_SIZE || '52428800', 10),
+    files: 10,
+  },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    if (
+      (file.mimetype === 'application/pdf' && ext === '.pdf') ||
+      (ext === '.docx' &&
+        (file.mimetype === DOCX_MIME || file.mimetype === 'application/octet-stream'))
+    ) {
+      cb(null, true);
+      return;
+    }
+    cb(new Error('Solo se permiten archivos PDF o Word (.docx)'));
+  },
+});
+
+function validateUploadedGoverningFiles(files: Express.Multer.File[]): void {
+  for (const f of files) {
+    if (!f.path || !fs.existsSync(f.path)) continue;
+    const ext = path.extname(f.originalname || '').toLowerCase();
+    if (ext === '.docx') {
+      if (!validateDocxMagicBytes(f.path)) {
+        throw new ValidationError(`El archivo "${f.originalname}" no tiene firma DOCX válida.`);
+      }
+    } else if (!validatePdfMagicBytes(f.path)) {
+      throw new ValidationError(`El archivo "${f.originalname}" no tiene firma PDF válida.`);
+    }
+  }
+}
+
 function cleanupTempFiles(files: Express.Multer.File[]): void {
   for (const file of files) {
     if (file?.path && fs.existsSync(file.path)) {
@@ -100,22 +136,18 @@ router.get(
 /** POST /api/cumplimiento/cases/extract — Momento 1: Documento Rector -> Pre-póliza editable + Checklist */
 router.post(
   '/cases/extract',
-  pdfUpload.array('governingDocument', 3),
+  governingDocUpload.array('governingDocument', 3),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     if (rejectClientSuppliedUserId(req, res)) return;
     const files = (req.files as Express.Multer.File[] | undefined) || [];
     if (files.length === 0) {
       throw new ValidationError(
-        'Debe adjuntar al menos un Documento Rector en PDF (Contrato, Pliego o Minuta).'
+        'Debe adjuntar al menos un Documento Rector en PDF o Word (.docx).'
       );
     }
 
     try {
-      for (const f of files) {
-        if (f.path && fs.existsSync(f.path) && !validatePdfMagicBytes(f.path)) {
-          throw new ValidationError(`El archivo "${f.originalname}" no tiene firma PDF válida.`);
-        }
-      }
+      validateUploadedGoverningFiles(files);
       const ctx = getUserContext(req);
       const rawType = String(req.body?.caseType || 'CONTRATO').toUpperCase();
       const caseType: CumplimientoCaseType =
@@ -261,20 +293,16 @@ router.post(
 /** POST /api/cumplimiento/cases/:id/modifications — Momento 3: Crear Otrosí vinculado al caso base */
 router.post(
   '/cases/:id/modifications',
-  pdfUpload.array('governingDocument', 3),
+  governingDocUpload.array('governingDocument', 3),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     if (rejectClientSuppliedUserId(req, res)) return;
     const files = (req.files as Express.Multer.File[] | undefined) || [];
     if (files.length === 0) {
-      throw new ValidationError('Debe adjuntar el PDF del Otrosí o solicitud de modificación.');
+      throw new ValidationError('Debe adjuntar el PDF o Word (.docx) del Otrosí.');
     }
 
     try {
-      for (const f of files) {
-        if (f.path && fs.existsSync(f.path) && !validatePdfMagicBytes(f.path)) {
-          throw new ValidationError(`El archivo "${f.originalname}" no tiene firma PDF válida.`);
-        }
-      }
+      validateUploadedGoverningFiles(files);
       const ctx = getUserContext(req);
       const parent = await getCumplimientoCaseById(String(req.params.id), ctx);
       const prepolicy = await extractPrepolicyFromDocuments(files, 'OTROSI', parent.prepolicy_data);

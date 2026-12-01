@@ -118,18 +118,23 @@ export const CumplimientoCaseList: React.FC<CumplimientoCaseListProps> = ({
             <Upload className="w-6 h-6 text-indigo-600 mb-2" />
             <span className="text-xs font-semibold text-slate-800">
               {files.length > 0
-                ? `${files.length} PDF(s) listo(s): ${files.map((f) => f.name).join(', ')}`
-                : 'Adjuntar Contrato, Pliego de Condiciones, Minuta u Orden de Compra (PDF)'}
+                ? `${files.length} archivo(s) listo(s): ${files.map((f) => f.name).join(', ')}`
+                : 'Adjuntar Contrato, Pliego de Condiciones, Minuta u Orden de Compra (PDF o Word .docx)'}
             </span>
             <input
               type="file"
-              accept=".pdf,application/pdf"
+              accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
               multiple
               onChange={(e) =>
                 setFiles(
-                  Array.from(e.target.files || []).filter(
-                    (f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')
-                  )
+                  Array.from(e.target.files || []).filter((f) => {
+                    const name = f.name.toLowerCase();
+                    return (
+                      f.type === 'application/pdf' ||
+                      name.endsWith('.pdf') ||
+                      name.endsWith('.docx')
+                    );
+                  })
                 )
               }
               className="hidden"

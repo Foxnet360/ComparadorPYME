@@ -367,5 +367,91 @@ describe('governingDocumentExtractor', () => {
         (env as { GEMINI_API_KEY: string }).GEMINI_API_KEY = originalKey;
       }
     });
+
+    it('handles minimumAmount: 0, non-ISO dates, DD/MM/YYYY, durationValue: null, and scanned PDF multimodal fallback', async () => {
+      const fs = await import('fs');
+      const os = await import('os');
+      const path = await import('path');
+      const { pdfExtractor } = await import('../pdfExtractor');
+      const geminiClient = await import('../geminiClient');
+      const { env } = await import('../../config/env');
+
+      const originalKey = env.GEMINI_API_KEY;
+      (env as { GEMINI_API_KEY: string }).GEMINI_API_KEY = 'test-key';
+
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'scanned-cump-'));
+      const pdfPath = path.join(tmpDir, 'escaneado.pdf');
+      fs.writeFileSync(pdfPath, Buffer.from('%PDF-1.4\n%fake-scanned-bytes'));
+
+      const extractSpy = vi.spyOn(pdfExtractor, 'extractTextFromPdf').mockResolvedValueOnce({
+        text: '',
+        pages: [{ pageNumber: 1, text: '', wordCount: 0, hasContent: false }],
+        metadata: { pageCount: 1 },
+        warnings: [],
+        isScanned: true,
+      });
+
+      const generateMock = vi.fn().mockResolvedValue({
+        text: JSON.stringify({
+          caseType: 'CONTRATO',
+          legalRegime: 'PARTICULAR',
+          contractType: 'OBRA',
+          contractNumber: '001/2026',
+          objectDescription: 'Obra civil',
+          contractValue: '467.852.976',
+          contractDuration: '5 días hábiles',
+          durationValue: null,
+          durationUnit: null,
+          contractSignatureDate: '01/04/2026',
+          contractStartDate: 'No especificada',
+          contractor: { name: 'MESA MEJÍA S.A.S.', nit: '900111222-3', personType: 'JURIDICA' },
+          beneficiary: { name: 'PAPIRO', nit: '800222333-4' },
+          requiredCoverages: [
+            {
+              name: 'Cumplimiento',
+              percentageOfContract: '20%',
+              minimumAmount: 0,
+              estimatedStartDate: 'No aplica',
+            },
+          ],
+          rceRequirement: { required: true, amountSmmlv: 200, amountCop: 0 },
+        }),
+      });
+      const genAiSpy = vi
+        .spyOn(geminiClient, 'getGenAI')
+        .mockReturnValue({ models: { generateContent: generateMock } } as never);
+
+      try {
+        const res = await extractPrepolicyFromDocuments(
+          [{ path: pdfPath, originalname: 'escaneado.pdf' }],
+          'CONTRATO'
+        );
+
+        // Multimodal inlineData attached for scanned PDF + warning emitted
+        expect(generateMock).toHaveBeenCalledTimes(1);
+        const callArgs = generateMock.mock.calls[0]?.[0] as {
+          contents: Array<{ parts: Array<{ inlineData?: { mimeType: string } }> }>;
+        };
+        expect(callArgs.contents[0]?.parts[0]?.inlineData?.mimeType).toBe('application/pdf');
+        expect(res.extractionWarnings?.some((w) => w.includes('escaneado'))).toBe(true);
+
+        // Dates & duration fallback
+        expect(res.contractSignatureDate).toBe('2026-04-01');
+        expect(res.contractStartDate).toBe('2026-04-01');
+        expect(res.durationValue).toBe(5);
+        expect(res.durationUnit).toBe('DIAS_HABILES');
+        expect(res.contractEndDate).toBe('2026-04-10'); // skips Apr 2,3,4,5
+
+        // Zero minimumAmount / amountCop do not short-circuit
+        expect(res.contractValue).toBe(467852976);
+        expect(res.requiredCoverages[0]?.minimumAmount).toBe(Math.round(467852976 * 0.2));
+        expect(res.rceRequirement?.amountCop).toBe(200 * 1_750_905);
+      } finally {
+        genAiSpy.mockRestore();
+        extractSpy.mockRestore();
+        (env as { GEMINI_API_KEY: string }).GEMINI_API_KEY = originalKey;
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
+    });
   });
 });

@@ -8,10 +8,13 @@ import { pdfExtractor } from './pdfExtractor';
 import { ParsedQuote } from './quoteParser';
 import { auditReportCompliance, type RegulatoryAuditableQuote } from './regulatoryAuditService';
 import { sanitizeForPostgres } from '../utils/stringUtils';
+import { extractTextFromDocx } from '../utils/docxExtractor';
 import {
   COLOMBIA_SMMLV_2026,
   addContractTerm,
   computeCoverageValidityDates,
+  formatIsoDate,
+  parseIsoDate,
   resolveContractStartDate,
   type ContractDurationUnit,
 } from '../utils/colombianCalendar';
@@ -143,10 +146,28 @@ function extractNumericCOP(raw?: string | null): number | null {
   if (!raw) return null;
   const cleaned = raw.replace(/[^\d.,]/g, '');
   if (!cleaned) return null;
-  const normalized =
-    cleaned.includes('.') && cleaned.split('.').slice(-1)[0]?.length === 3
-      ? cleaned.replace(/\./g, '').replace(',', '.')
-      : cleaned.replace(/\./g, '').replace(',', '.');
+
+  let normalized = cleaned;
+  const hasDot = cleaned.includes('.');
+  const hasComma = cleaned.includes(',');
+
+  if (hasDot && hasComma) {
+    if (cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')) {
+      // Colombian/European format: 1.500.000,50
+      normalized = cleaned.replace(/\./g, '').replace(',', '.');
+    } else {
+      // US format: 1,500,000.50
+      normalized = cleaned.replace(/,/g, '');
+    }
+  } else if (hasDot) {
+    // Keep decimal dot only when it's a single dot followed by 1-2 decimal digits (e.g. 1500000.50)
+    normalized = /^\d+\.\d{1,2}$/.test(cleaned) ? cleaned : cleaned.replace(/\./g, '');
+  } else if (hasComma) {
+    normalized = /^\d+,\d{1,2}$/.test(cleaned)
+      ? cleaned.replace(',', '.')
+      : cleaned.replace(/,/g, '');
+  }
+
   const num = parseFloat(normalized);
   return Number.isFinite(num) ? num : null;
 }
@@ -522,7 +543,10 @@ export function applyCumplimientoPostProcessing(
       resolvedStage === 'LICITACION' ? 'PRECONTRACTUAL_LICITACION' : 'CONTRACTUAL_EJECUCION';
     const stageQuotes = comparisonResult.quotes.map((q) => ({
       ...q,
-      cumplimientoDetails: { contractStage: stageHint },
+      cumplimientoDetails: {
+        ...q.cumplimientoDetails,
+        contractStage: stageHint,
+      },
     }));
     comparisonResult.regulatoryBacking.perQuoteCompliance = auditReportCompliance(
       stageQuotes,
@@ -911,8 +935,9 @@ function buildNormalizedRce(
       };
     });
 
-  let amountSmmlv = typeof rawRce.amountSmmlv === 'number' ? rawRce.amountSmmlv : null;
-  let amountCop = parseCopField(rawRce.amountCop);
+  let amountSmmlv =
+    typeof rawRce.amountSmmlv === 'number' && rawRce.amountSmmlv > 0 ? rawRce.amountSmmlv : null;
+  let amountCop = parsePositiveCopField(rawRce.amountCop);
   if (amountSmmlv === null && amountCop !== null && amountCop > 0) {
     amountSmmlv = Math.round((amountCop / smmlv) * 100) / 100;
   } else if (amountCop === null && amountSmmlv !== null && amountSmmlv > 0) {
@@ -957,6 +982,36 @@ function parseCopField(raw: unknown): number | null {
   return null;
 }
 
+function parsePositiveCopField(raw: unknown): number | null {
+  const val = parseCopField(raw);
+  return val !== null && val > 0 ? val : null;
+}
+
+function normalizeIsoDateString(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = sanitizeForPostgres(raw).trim();
+  if (!trimmed) return null;
+  const isoParsed = parseIsoDate(trimmed);
+  if (isoParsed) return formatIsoDate(isoParsed);
+  const dmyMatch = trimmed.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if (dmyMatch) {
+    const day = dmyMatch[1]!.padStart(2, '0');
+    const month = dmyMatch[2]!.padStart(2, '0');
+    const year = dmyMatch[3]!;
+    const converted = parseIsoDate(`${year}-${month}-${day}`);
+    if (converted) return formatIsoDate(converted);
+  }
+  return null;
+}
+
+function extractDurationValueFromText(text?: string | null): number | null {
+  if (!text) return null;
+  const match = text.match(/(\d+(?:[.,]\d+)?)\s*(?:d[ií]as?|mes(?:es)?|a[ñn]os?)/i);
+  if (!match) return null;
+  const num = parseFloat(match[1]!.replace(',', '.'));
+  return Number.isFinite(num) && num > 0 ? num : null;
+}
+
 function extractCopFromSnippet(snippet?: string | null): number | null {
   if (!snippet) return null;
   const match = snippet.match(/(?:\$|COP)\s*([\d.,]{4,})/i);
@@ -973,21 +1028,65 @@ export async function extractPrepolicyFromDocuments(
   parentPrepolicy?: CumplimientoPrepolicyData | null
 ): Promise<CumplimientoPrepolicyData> {
   const texts: string[] = [];
+  const multimodalPdfParts: Array<{ inlineData: { mimeType: 'application/pdf'; data: string } }> =
+    [];
+  const extractionWarnings: string[] = [];
+
   for (const file of files) {
+    const ext = path.extname(file.originalname || file.path || '').toLowerCase();
     try {
+      if (ext === '.docx') {
+        const docxRes = await extractTextFromDocx(file.path);
+        if (docxRes.text) {
+          texts.push(
+            `=== DOCUMENTO: ${file.originalname} ===\n${sanitizeForPostgres(docxRes.text)}`
+          );
+        } else {
+          extractionWarnings.push(
+            `El documento Word "${file.originalname}" no contiene texto legible.`
+          );
+        }
+        continue;
+      }
+
       const res = await pdfExtractor.extractTextFromPdf(file.path);
-      if (res?.text) {
+      if (res?.text && !res.isScanned && res.text.trim().length >= 80) {
         texts.push(`=== DOCUMENTO: ${file.originalname} ===\n${sanitizeForPostgres(res.text)}`);
+      } else {
+        if (res?.text && res.text.trim().length > 0) {
+          texts.push(`=== DOCUMENTO: ${file.originalname} ===\n${sanitizeForPostgres(res.text)}`);
+        }
+        if (file.path && fs.existsSync(file.path)) {
+          const stat = fs.statSync(file.path);
+          if (stat.size > 0 && stat.size <= 20 * 1024 * 1024) {
+            multimodalPdfParts.push({
+              inlineData: {
+                mimeType: 'application/pdf',
+                data: fs.readFileSync(file.path).toString('base64'),
+              },
+            });
+            extractionWarnings.push(
+              `El PDF "${file.originalname}" parece escaneado; se procesó mediante OCR visual multimodal.`
+            );
+          } else {
+            extractionWarnings.push(
+              `El PDF "${file.originalname}" es escaneado y supera 20 MB para OCR multimodal.`
+            );
+          }
+        }
       }
     } catch (err) {
       console.warn(`[GoverningDocExtractor] Failed to extract ${file.originalname}:`, err);
+      extractionWarnings.push(
+        `No se pudo leer completamente el archivo "${file.originalname}". Verifica su formato.`
+      );
     }
   }
 
   const combinedText = boundDocumentText(texts.join('\n\n'));
   let extracted: Record<string, unknown> = {};
 
-  if (combinedText && env.GEMINI_API_KEY) {
+  if ((combinedText || multimodalPdfParts.length > 0) && env.GEMINI_API_KEY) {
     try {
       const genAI = getGenAI();
       const parentHint = parentPrepolicy
@@ -1005,11 +1104,11 @@ Lee COMPLETAMENTE el documento rector (encabezado, comparecencia de las partes, 
 No dejes campos vacíos si la información aparece en cualquier página del documento.
 ${parentHint}
 DOCUMENTO(S):
-${combinedText}`;
+${combinedText || '(Analizar documento PDF adjunto por visión OCR)'}`;
 
       const response = await genAI.models.generateContent({
         model: env.GEMINI_MODEL,
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        contents: [{ role: 'user', parts: [...multimodalPdfParts, { text: prompt }] }],
         config: {
           temperature: 0.05,
           maxOutputTokens: 8192,
@@ -1020,16 +1119,23 @@ ${combinedText}`;
       const repairResult = parseJsonWithRepair(response.text || '{}');
       if (repairResult.success && repairResult.data && typeof repairResult.data === 'object') {
         extracted = repairResult.data as Record<string, unknown>;
+      } else {
+        extractionWarnings.push('La respuesta de extracción IA tuvo formato incompleto.');
       }
     } catch (error) {
       console.warn('[GoverningDocExtractor] Gemini prepolicy extraction fallback:', error);
+      extractionWarnings.push(
+        'La extracción automática con IA falló o excedió el tiempo; completa los campos manualmente.'
+      );
     }
+  } else if (!combinedText && multimodalPdfParts.length === 0) {
+    extractionWarnings.push('No se extrajo texto legible ni contenido PDF para analizar.');
   }
 
   const rawContractor = (extracted.contractor as Record<string, unknown> | undefined) || {};
   const rawBeneficiary = (extracted.beneficiary as Record<string, unknown> | undefined) || {};
   const contractValue =
-    parseCopField(extracted.contractValue) ?? parentPrepolicy?.contractValue ?? null;
+    parsePositiveCopField(extracted.contractValue) ?? parentPrepolicy?.contractValue ?? null;
 
   const rawCoverages = Array.isArray(extracted.requiredCoverages)
     ? (extracted.requiredCoverages as Array<Record<string, unknown>>)
@@ -1039,27 +1145,23 @@ ${combinedText}`;
     String(extracted.contractDuration || parentPrepolicy?.contractDuration || '')
   );
   const durationValue =
-    typeof extracted.durationValue === 'number'
+    typeof extracted.durationValue === 'number' && extracted.durationValue > 0
       ? extracted.durationValue
-      : (parentPrepolicy?.durationValue ?? null);
+      : (extractDurationValueFromText(contractDuration) ?? parentPrepolicy?.durationValue ?? null);
   const durationUnit =
     normalizeDurationUnit(extracted.durationUnit, contractDuration) ??
     parentPrepolicy?.durationUnit ??
     null;
   const contractSignatureDate =
-    typeof extracted.contractSignatureDate === 'string'
-      ? sanitizeForPostgres(extracted.contractSignatureDate)
-      : (parentPrepolicy?.contractSignatureDate ?? null);
+    normalizeIsoDateString(extracted.contractSignatureDate) ??
+    parentPrepolicy?.contractSignatureDate ??
+    null;
   const resolvedStart = resolveContractStartDate(
-    typeof extracted.contractStartDate === 'string'
-      ? sanitizeForPostgres(extracted.contractStartDate)
-      : parentPrepolicy?.contractStartDate,
+    normalizeIsoDateString(extracted.contractStartDate) ?? parentPrepolicy?.contractStartDate,
     contractSignatureDate
   );
   const explicitEndDate =
-    typeof extracted.contractEndDate === 'string'
-      ? sanitizeForPostgres(extracted.contractEndDate)
-      : (parentPrepolicy?.contractEndDate ?? null);
+    normalizeIsoDateString(extracted.contractEndDate) ?? parentPrepolicy?.contractEndDate ?? null;
   const computedEndDate =
     explicitEndDate ||
     (durationValue && durationUnit
@@ -1076,7 +1178,7 @@ ${combinedText}`;
     const snippet =
       typeof c.rawTextSnippet === 'string' ? sanitizeForPostgres(c.rawTextSnippet) : null;
     const minAmt =
-      parseCopField(c.minimumAmount) ??
+      parsePositiveCopField(c.minimumAmount) ??
       extractCopFromSnippet(snippet) ??
       (pctNum !== null && contractValue !== null
         ? Math.round((contractValue * pctNum) / 100)
@@ -1104,10 +1206,8 @@ ${combinedText}`;
       additionalTermValue,
       additionalTermUnit,
       validityRule,
-      estimatedStartDate:
-        typeof c.estimatedStartDate === 'string' ? sanitizeForPostgres(c.estimatedStartDate) : null,
-      estimatedEndDate:
-        typeof c.estimatedEndDate === 'string' ? sanitizeForPostgres(c.estimatedEndDate) : null,
+      estimatedStartDate: normalizeIsoDateString(c.estimatedStartDate),
+      estimatedEndDate: normalizeIsoDateString(c.estimatedEndDate),
       isMandatory: c.isMandatory !== false,
       notes: typeof c.notes === 'string' ? sanitizeForPostgres(c.notes) : null,
       rawTextSnippet: snippet,
@@ -1155,7 +1255,7 @@ ${combinedText}`;
     includesIva: typeof extracted.includesIva === 'boolean' ? extracted.includesIva : null,
     advancePaymentPercent:
       typeof extracted.advancePaymentPercent === 'number' ? extracted.advancePaymentPercent : null,
-    advancePaymentAmount: parseCopField(extracted.advancePaymentAmount),
+    advancePaymentAmount: parsePositiveCopField(extracted.advancePaymentAmount),
     contractDuration,
     durationValue,
     durationUnit,
@@ -1306,12 +1406,22 @@ ${combinedText}`;
         }
       : null,
     decreto1082Alerts: [],
+    extractionWarnings: extractionWarnings.length > 0 ? extractionWarnings : undefined,
     specialObservations:
       typeof extracted.specialObservations === 'string'
         ? sanitizeForPostgres(extracted.specialObservations)
         : null,
   };
 
+  if (contractValue === null) {
+    extractionWarnings.push('No se detectó el valor total del contrato en COP.');
+  }
+  if (requiredCoverages.length === 0) {
+    extractionWarnings.push('No se detectaron amparos exigidos automáticamente.');
+  }
+  if (extractionWarnings.length > 0) {
+    prepolicy.extractionWarnings = extractionWarnings;
+  }
   prepolicy.decreto1082Alerts = evaluateDecreto1082Rules(prepolicy);
   console.log(
     `📋 [PrepolicyExtractor] chars=${combinedText.length}, contract=${prepolicy.contractNumber || 'N/A'}, contractor=${prepolicy.contractor.name || 'N/A'}, beneficiary=${prepolicy.beneficiary.name || 'N/A'}, value=${prepolicy.contractValue ?? 'null'}, coverages=${prepolicy.requiredCoverages.length}`

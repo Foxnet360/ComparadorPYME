@@ -968,6 +968,7 @@ export interface CumplimientoPrepolicyData {
   rceRequirement?: CumplimientoRceRequirement;
   modificationDetails?: CumplimientoModificationDetails | null;
   decreto1082Alerts: CumplimientoDecreto1082Alert[];
+  extractionWarnings?: string[];
   specialObservations?: string | null;
 }
 

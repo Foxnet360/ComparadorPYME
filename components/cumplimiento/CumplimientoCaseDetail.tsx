@@ -383,7 +383,7 @@ export const CumplimientoCaseDetail: React.FC<CumplimientoCaseDetailProps> = ({
             + Otrosí
             <input
               type="file"
-              accept=".pdf,application/pdf"
+              accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
               className="hidden"
               onChange={(e) => {
                 const selected = Array.from(e.target.files || []);
