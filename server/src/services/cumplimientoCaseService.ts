@@ -194,6 +194,9 @@ export async function deleteCumplimientoCase(
   ctx: CumplimientoUserContext
 ): Promise<void> {
   const existing = await getCumplimientoCaseById(id, ctx);
+  if (ctx.role === 'ally_technical' && existing.user_id !== ctx.userId) {
+    throw new ForbiddenError('Solo el creador del caso o un administrador puede eliminarlo');
+  }
   const { error } = await supabase.from('cumplimiento_cases').delete().eq('id', existing.id);
   if (error) {
     throw handleSupabaseError(error);

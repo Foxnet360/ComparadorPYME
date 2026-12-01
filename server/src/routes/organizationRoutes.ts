@@ -516,7 +516,15 @@ router.put(
     // Determine target organization
     const finalOrgId = callerRole === 'super_admin' && orgId ? orgId : targetMembership.org_id;
     const finalRole = role || targetMembership.role;
-    const finalStatus = status || targetMembership.status || 'ACTIVE';
+    const normalizedStatus = String(status || targetMembership.status || 'ACTIVE').toUpperCase();
+    if (!['ACTIVE', 'INACTIVE', 'SUSPENDED'].includes(normalizedStatus)) {
+      res.status(400).json({
+        error: 'Bad Request',
+        message: 'Valid status is required (ACTIVE, INACTIVE, SUSPENDED)',
+      });
+      return;
+    }
+    const finalStatus = normalizedStatus as 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
 
     const targetOrg = await getOrganizationById(finalOrgId);
     if (!targetOrg) {
@@ -669,6 +677,12 @@ router.delete(
       }
 
       await removeOrganizationMember(targetMembership.org_id, targetUserId);
+      setCachedUserAccountStatus(targetUserId, 'INACTIVE');
+      try {
+        await updateAuthUser(targetUserId, { status: 'INACTIVE' });
+      } catch {
+        // Non-fatal in test environments
+      }
       res.status(204).end();
       return;
     }
@@ -793,6 +807,12 @@ router.delete(
     const targetUserId = String(req.params.userId);
 
     await removeOrganizationMember(orgId, targetUserId);
+    setCachedUserAccountStatus(targetUserId, 'INACTIVE');
+    try {
+      await updateAuthUser(targetUserId, { status: 'INACTIVE' });
+    } catch {
+      // Non-fatal in test environments
+    }
     res.status(204).end();
   })
 );

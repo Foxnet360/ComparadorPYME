@@ -14,7 +14,7 @@ import { unifiedComparisonFlag } from '../services/unifiedComparison/featureFlag
 import { featureFlags } from '../config/featureFlags';
 import { getUnifiedEngineMetrics } from '../repositories/analysisRepository';
 import { asyncHandler } from '../utils/asyncHandler';
-import { requireRole } from '../middleware/auth';
+import { requireRole, type AuthenticatedRequest } from '../middleware/auth';
 import { env } from '../config/env';
 
 const router = Router();
@@ -78,6 +78,7 @@ router.get(
  */
 router.get(
   '/feedback',
+  requireRole('super_admin'),
   asyncHandler(async (req, res) => {
     const { start, end } = req.query;
 
@@ -101,7 +102,8 @@ router.get(
 router.post(
   '/feedback',
   asyncHandler(async (req, res) => {
-    const { feature, rating, comment, userId } = req.body;
+    const { feature, rating, comment } = req.body;
+    const authenticatedUserId = (req as AuthenticatedRequest).user?.id;
 
     if (!feature || !rating) {
       return res.status(400).json({
@@ -114,7 +116,7 @@ router.post(
       feature,
       rating,
       comment,
-      userId,
+      userId: authenticatedUserId,
     });
 
     return res.json({

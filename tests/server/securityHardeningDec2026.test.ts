@@ -29,11 +29,19 @@ vi.mock('../../server/src/config/database', async () => {
   };
 });
 
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import clientRoutes from '../../server/src/routes/clientRoutes';
+import chatRoutes from '../../server/src/routes/chat';
+import monitoringRoutes from '../../server/src/routes/monitoring';
+import daasRoutes from '../../server/src/routes/daasRoutes';
 import { authGate } from '../../server/src/middleware/authGate';
 import { clearUserAccountStatusCache } from '../../server/src/middleware/auth';
 import { errorHandler } from '../../server/src/middleware/errorHandler';
 import { getUserOrganization } from '../../server/src/repositories/organizationRepository';
+import { deleteCumplimientoCase } from '../../server/src/services/cumplimientoCaseService';
+import { validateDocxMagicBytes } from '../../server/src/middleware/upload';
 
 const ORG_1 = '11111111-1111-4111-8111-111111111111';
 const TECH_OWNER = 'tech-owner-uuid';
@@ -59,6 +67,9 @@ function buildApp() {
   app.use(express.json());
   app.use('/api', authGate);
   app.use('/api/clients', clientRoutes);
+  app.use('/api/chat', chatRoutes);
+  app.use('/api/monitoring', monitoringRoutes);
+  app.use('/api/v1/daas', daasRoutes);
   app.use(errorHandler);
   return app;
 }
@@ -189,5 +200,43 @@ describe('Security Hardening Dec 2026 — F1-T1', () => {
 
     const org = await getUserOrganization(TECH_OWNER);
     expect(org).toBeNull();
+  });
+
+  it('F1-T2: protects monitoring /feedback, chat report IDOR, and cumplimiento delete intra-org', async () => {
+    const app = buildApp();
+    const techToken = tokenFor(TECH_OWNER);
+
+    // 1. GET /api/monitoring/feedback requires super_admin
+    const fbRes = await request(app)
+      .get('/api/monitoring/feedback')
+      .set('Authorization', techToken);
+    expect(fbRes.status).toBe(403);
+
+    // 2. GET /api/chat/threads/report/:reportId blocks cross-tenant report access
+    holder.fake.replaceRows('analysis_history', [
+      { id: 'rep-other', user_id: 'other-user', org_id: '22222222-2222-4222-8222-222222222222' },
+    ]);
+    const chatRes = await request(app)
+      .get('/api/chat/threads/report/rep-other')
+      .set('Authorization', techToken);
+    expect(chatRes.status).toBe(403);
+
+    // 3. ally_technical cannot delete another user's cumplimiento case in the same org
+    holder.fake.replaceRows('cumplimiento_cases', [
+      { id: 'cump-1', user_id: TECH_EDITOR, org_id: ORG_1, title: 'Caso ajeno' },
+    ]);
+    await expect(
+      deleteCumplimientoCase('cump-1', { userId: TECH_OWNER, orgId: ORG_1, role: 'ally_technical' })
+    ).rejects.toThrow(/creador|administrador/i);
+
+    // 4. validateDocxMagicBytes checks PK\x03\x04
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'docx-magic-'));
+    const validPath = path.join(tmpDir, 'ok.docx');
+    const badPath = path.join(tmpDir, 'bad.docx');
+    fs.writeFileSync(validPath, Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]));
+    fs.writeFileSync(badPath, Buffer.from('not-a-zip'));
+    expect(validateDocxMagicBytes(validPath)).toBe(true);
+    expect(validateDocxMagicBytes(badPath)).toBe(false);
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 });

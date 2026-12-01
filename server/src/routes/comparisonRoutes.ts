@@ -4,7 +4,8 @@
  */
 
 import express from 'express';
-import { AuthenticatedRequest } from '../middleware/auth';
+import { AuthenticatedRequest, requireUser } from '../middleware/auth';
+import { supabase } from '../config/database';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
@@ -130,6 +131,7 @@ router.post('/unified', upload.array('quotes', 10), async (req, res) => {
 
         const insertData = {
           user_id: userId,
+          org_id: (req as AuthenticatedRequest).user?.orgId || null,
           client_name: clientName,
           analysis_result: comparisonResult,
           recommendation: comparisonResult.recommendation || null,
@@ -223,6 +225,15 @@ router.post('/:id/deep-mode', upload.array('clauses', 5), async (req, res) => {
     }
 
     const files = req.files as Express.Multer.File[];
+    for (const f of files) {
+      if (f.path && fs.existsSync(f.path) && !validatePdfMagicBytes(f.path)) {
+        cleanupUploadedFiles(files);
+        return res.status(400).json({
+          error: 'Invalid PDF file',
+          message: `The uploaded file "${f.originalname}" is not a valid PDF document`,
+        });
+      }
+    }
     const filePaths = files.map((f) => f.path);
 
     logger.info(
@@ -232,6 +243,39 @@ router.post('/:id/deep-mode', upload.array('clauses', 5), async (req, res) => {
 
     // Validate with clauses
     const comparisonId = (Array.isArray(id) ? id[0] : id) as string;
+    const authReq = req as AuthenticatedRequest;
+    const callerId = requireUser(authReq);
+    if (authReq.user?.role !== 'super_admin') {
+      const isUuid =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+          comparisonId
+        );
+      let historyQuery = supabase.from('analysis_history').select('id, user_id, org_id');
+      historyQuery = isUuid
+        ? historyQuery.eq('id', comparisonId)
+        : historyQuery.eq('correlation_id' as never, comparisonId);
+      const { data: historyRow, error: historyError } = await historyQuery.limit(1).single();
+      if (historyError && historyError.code !== 'PGRST116') {
+        cleanupUploadedFiles(files);
+        return res.status(403).json({
+          error: 'Forbidden',
+          message: 'No se pudo verificar la propiedad de la comparación',
+        });
+      }
+      if (historyRow) {
+        const row = historyRow as { user_id?: string | null; org_id?: string | null };
+        const sameOrg = Boolean(authReq.user?.orgId && row.org_id === authReq.user.orgId);
+        const sameUser = row.user_id === callerId;
+        if (!sameOrg && !sameUser) {
+          cleanupUploadedFiles(files);
+          return res.status(403).json({
+            error: 'Forbidden',
+            message: 'No tiene acceso a esta comparación',
+          });
+        }
+      }
+    }
+
     const result = await comparisonEngineAdapter.validateWithClauses(comparisonId, filePaths);
 
     // Clean up temporary files

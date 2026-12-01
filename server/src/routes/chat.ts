@@ -11,6 +11,8 @@ import {
 } from '../services/chatService';
 import { chatRepository, ChatMessageDB } from '../repositories/chatRepository';
 import { AuthenticatedRequest, requireUser } from '../middleware/auth';
+import { ForbiddenError } from '../errors';
+import { supabase } from '../config/database';
 import { asyncHandler } from '../utils/asyncHandler';
 import logger from '../config/logger';
 
@@ -92,6 +94,23 @@ router.get(
       threadId = thread.id;
       messages = await chatRepository.getHistory(threadId, 50);
     } else {
+      const authReq = req as AuthenticatedRequest;
+      const { data: reportRow, error: reportError } = await supabase
+        .from('analysis_history')
+        .select('id, user_id, org_id')
+        .eq('id', reportId)
+        .single();
+      if (reportError && reportError.code !== 'PGRST116') {
+        throw new ForbiddenError('No tiene acceso a este reporte');
+      }
+      if (reportRow && authReq.user?.role !== 'super_admin') {
+        const row = reportRow as { id: string; user_id?: string | null; org_id?: string | null };
+        const sameUser = row.user_id === userId;
+        const sameOrg = Boolean(authReq.user?.orgId && row.org_id === authReq.user.orgId);
+        if (!sameUser && !sameOrg) {
+          throw new ForbiddenError('No tiene acceso a este reporte');
+        }
+      }
       // Create new thread
       threadId = await chatRepository.createThread(userId, { id: reportId });
     }

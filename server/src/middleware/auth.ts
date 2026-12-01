@@ -73,7 +73,8 @@ function normalizeRole(rawRole?: string): UserRole {
  * user_metadata is client-writable in Supabase Auth, so role escalation via user_metadata is rejected.
  */
 function buildUserFromPayload(decoded: JwtUserPayload): AuthenticatedUser {
-  if (decoded.app_metadata?.status === 'SUSPENDED' || decoded.app_metadata?.status === 'INACTIVE') {
+  const appStatus = decoded.app_metadata?.status?.toUpperCase();
+  if (appStatus === 'SUSPENDED' || appStatus === 'INACTIVE') {
     throw new AuthenticationError('La cuenta de usuario se encuentra suspendida o inactiva');
   }
 
@@ -316,15 +317,21 @@ export async function verifyToken(token: string): Promise<AuthenticatedUser | nu
 }
 
 const ACCOUNT_STATUS_CACHE_TTL_MS = 60 * 1000;
+const ACCOUNT_SUSPENDED_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const accountStatusCache = new Map<string, { status: string; expiresAt: number }>();
 
 export function setCachedUserAccountStatus(
   userId: string,
-  status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED'
+  status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | string
 ): void {
+  const normalized = String(status || 'ACTIVE').toUpperCase();
+  const ttl =
+    normalized === 'SUSPENDED' || normalized === 'INACTIVE'
+      ? ACCOUNT_SUSPENDED_CACHE_TTL_MS
+      : ACCOUNT_STATUS_CACHE_TTL_MS;
   accountStatusCache.set(userId, {
-    status,
-    expiresAt: Date.now() + ACCOUNT_STATUS_CACHE_TTL_MS,
+    status: normalized,
+    expiresAt: Date.now() + ttl,
   });
 }
 
@@ -351,7 +358,12 @@ export async function assertActiveAccountStatus(user: AuthenticatedUser): Promis
       .select('status, org_id')
       .eq('user_id', user.id);
 
-    if (error || !data || data.length === 0) {
+    if (error) {
+      // Do not cache ACTIVE on DB errors (fail-open avoidance for subsequent requests)
+      return;
+    }
+
+    if (!data || data.length === 0) {
       setCachedUserAccountStatus(user.id, 'ACTIVE');
       return;
     }

@@ -44,18 +44,27 @@ router.get(
     const domain = (req.query.domain as string) || 'pyme';
     const periodMonths = parseInt(String(req.query.periodMonths || '6'), 10) || 6;
 
+    const allowed = req.subscriber?.allowedDomains;
+    if (allowed && !allowed.includes('all') && !allowed.includes(domain)) {
+      res.status(403).json({
+        error: 'Forbidden',
+        message: `Your subscriber tier does not include access to the '${domain}' insurance domain.`,
+      });
+      return;
+    }
+
     const benchmark = await analyticsAggregationService.getDaasMarketIndex(domain, periodMonths);
 
-    // Track usage telemetry
-    const subscriberId =
-      (req.headers['x-subscriber-id'] as string) || req.user?.id || 'anonymous-subscriber';
-    await analyticsAggregationService.recordDaasApiUsage(
-      subscriberId,
-      '/api/analytics/daas/market-index',
-      { domain, periodMonths },
-      Date.now() - startTime,
-      200
-    );
+    const subscriberId = req.subscriber?.id || req.user?.id;
+    if (subscriberId) {
+      await analyticsAggregationService.recordDaasApiUsage(
+        subscriberId,
+        '/api/analytics/daas/market-index',
+        { domain, periodMonths },
+        Date.now() - startTime,
+        200
+      );
+    }
 
     res.json({
       success: true,

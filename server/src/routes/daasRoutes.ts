@@ -65,11 +65,22 @@ router.get(
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const startTime = Date.now();
     const domain = req.query.domain as string | undefined;
+    const allowed = req.subscriber?.allowedDomains || ['all'];
+
+    if (domain && !allowed.includes('all') && !allowed.includes(domain)) {
+      res.status(403).json({
+        error: 'Forbidden',
+        message: `Your subscriber tier does not include access to the '${domain}' insurance domain.`,
+      });
+      return;
+    }
 
     let query = supabase.from('daas_market_snapshots').select('insurer_name');
 
     if (domain) {
       query = query.eq('domain', domain);
+    } else if (!allowed.includes('all')) {
+      query = query.in('domain', allowed);
     }
 
     const { data: rows } = await query;

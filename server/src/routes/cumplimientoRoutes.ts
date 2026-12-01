@@ -6,6 +6,7 @@ import { AuthenticatedRequest, requireUser } from '../middleware/auth';
 import { rejectClientSuppliedUserId } from '../middleware/validateRequest';
 import { asyncHandler } from '../utils/asyncHandler';
 import { ValidationError } from '../errors';
+import { validatePdfMagicBytes } from '../middleware/upload';
 import { extractPrepolicyFromDocuments } from '../services/governingDocumentExtractor';
 import { getOfficialTrm } from '../services/trmService';
 import { COLOMBIA_SMMLV_2026 } from '../utils/colombianCalendar';
@@ -110,6 +111,11 @@ router.post(
     }
 
     try {
+      for (const f of files) {
+        if (f.path && fs.existsSync(f.path) && !validatePdfMagicBytes(f.path)) {
+          throw new ValidationError(`El archivo "${f.originalname}" no tiene firma PDF válida.`);
+        }
+      }
       const ctx = getUserContext(req);
       const rawType = String(req.body?.caseType || 'CONTRATO').toUpperCase();
       const caseType: CumplimientoCaseType =
@@ -207,6 +213,11 @@ router.post(
     }
 
     try {
+      for (const f of files) {
+        if (f.path && fs.existsSync(f.path) && !validatePdfMagicBytes(f.path)) {
+          throw new ValidationError(`El archivo "${f.originalname}" no tiene firma PDF válida.`);
+        }
+      }
       const ctx = getUserContext(req);
       const existing = await getCumplimientoCaseById(String(req.params.id), ctx);
       const rawTarget = String(req.body?.validationTarget || 'COTIZACION').toUpperCase();
@@ -259,6 +270,11 @@ router.post(
     }
 
     try {
+      for (const f of files) {
+        if (f.path && fs.existsSync(f.path) && !validatePdfMagicBytes(f.path)) {
+          throw new ValidationError(`El archivo "${f.originalname}" no tiene firma PDF válida.`);
+        }
+      }
       const ctx = getUserContext(req);
       const parent = await getCumplimientoCaseById(String(req.params.id), ctx);
       const prepolicy = await extractPrepolicyFromDocuments(files, 'OTROSI', parent.prepolicy_data);

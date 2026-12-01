@@ -5,7 +5,8 @@
  */
 
 import { Request, Response } from 'express';
-import { AuthenticatedRequest } from '../middleware/auth';
+import { AuthenticatedRequest, requireUser } from '../middleware/auth';
+import { ForbiddenError } from '../errors';
 import { z } from 'zod';
 import { clauseCoverageValidator } from '../services/clauseCoverageValidator';
 import { deductibleAnalyzer } from '../services/deductibleAnalyzer';
@@ -160,6 +161,26 @@ export const compareVersions = async (req: Request, res: Response): Promise<void
       error: 'Missing required fields: oldDocumentId, newDocumentId',
     });
     return;
+  }
+
+  const authReq = req as AuthenticatedRequest;
+  const userId = requireUser(authReq);
+  if (authReq.user?.role !== 'super_admin' && authReq.user?.role !== 'ally_admin') {
+    const { data: docs, error: docsError } = await supabase
+      .from('documents')
+      .select('id, uploaded_by')
+      .in('id', [String(oldDocumentId), String(newDocumentId)]);
+    if (docsError) {
+      throw new ForbiddenError('No se pudo verificar el acceso a los documentos');
+    }
+    for (const doc of (docs || []) as Array<{
+      id: string;
+      uploaded_by?: string | null;
+    }>) {
+      if (doc.uploaded_by && doc.uploaded_by !== userId) {
+        throw new ForbiddenError('No tiene acceso a uno o más documentos solicitados');
+      }
+    }
   }
 
   const result = await clauseVersionComparator.compareVersions(oldDocumentId, newDocumentId);
