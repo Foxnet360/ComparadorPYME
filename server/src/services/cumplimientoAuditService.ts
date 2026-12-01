@@ -6,9 +6,10 @@ import { getGenAI } from './geminiClient';
 import { parseJsonWithRepair } from './jsonRepair';
 import { pdfExtractor } from './pdfExtractor';
 import { sanitizeForPostgres } from '../utils/stringUtils';
-import { COLOMBIA_SMMLV_2026 } from '../utils/colombianCalendar';
+import { COLOMBIA_SMMLV_2026, formatIsoDate, parseIsoDate } from '../utils/colombianCalendar';
 import type {
   CumplimientoChecklistItem,
+  CumplimientoCoveragePhase,
   CumplimientoDecreto1082Alert,
   CumplimientoFieldCheck,
   CumplimientoPrepolicyData,
@@ -20,6 +21,7 @@ import type {
 export interface CumplimientoExtractedQuote {
   fileName: string;
   insurerName: string;
+  currency?: string | null;
   contractorName?: string | null;
   contractorNit?: string | null;
   beneficiaryName?: string | null;
@@ -35,12 +37,20 @@ export interface CumplimientoExtractedQuote {
   counterGuarantee?: string | null;
   rceMaxDeductiblePercent?: number | null;
   rceAmountCop?: number | null;
+  rceAmountSmmlv?: number | null;
+  rceBasicPloIncluded?: boolean | null;
+  rceStartDate?: string | null;
+  rceEndDate?: string | null;
   rceSubcoverages?: string[];
   coverages: Array<{
     name: string;
+    phase?: CumplimientoCoveragePhase | null;
     percentageOfContract?: string | null;
     insuredAmount?: number | null;
+    currency?: string | null;
     validityRule?: string | null;
+    startDate?: string | null;
+    endDate?: string | null;
   }>;
 }
 
@@ -48,6 +58,7 @@ const QUOTE_AUDIT_SCHEMA = {
   type: Type.OBJECT,
   properties: {
     insurerName: { type: Type.STRING },
+    currency: { type: Type.STRING, nullable: true, description: 'COP o USD' },
     contractorName: { type: Type.STRING, nullable: true },
     contractorNit: { type: Type.STRING, nullable: true },
     beneficiaryName: { type: Type.STRING, nullable: true },
@@ -63,6 +74,10 @@ const QUOTE_AUDIT_SCHEMA = {
     counterGuarantee: { type: Type.STRING, nullable: true },
     rceMaxDeductiblePercent: { type: Type.NUMBER, nullable: true },
     rceAmountCop: { type: Type.NUMBER, nullable: true },
+    rceAmountSmmlv: { type: Type.NUMBER, nullable: true },
+    rceBasicPloIncluded: { type: Type.BOOLEAN, nullable: true },
+    rceStartDate: { type: Type.STRING, nullable: true },
+    rceEndDate: { type: Type.STRING, nullable: true },
     rceSubcoverages: { type: Type.ARRAY, items: { type: Type.STRING }, nullable: true },
     coverages: {
       type: Type.ARRAY,
@@ -70,9 +85,17 @@ const QUOTE_AUDIT_SCHEMA = {
         type: Type.OBJECT,
         properties: {
           name: { type: Type.STRING },
+          phase: {
+            type: Type.STRING,
+            description: 'PRECONTRACTUAL | CONTRACTUAL | POST_CONTRACTUAL',
+            nullable: true,
+          },
           percentageOfContract: { type: Type.STRING, nullable: true },
           insuredAmount: { type: Type.NUMBER, nullable: true },
+          currency: { type: Type.STRING, nullable: true },
           validityRule: { type: Type.STRING, nullable: true },
+          startDate: { type: Type.STRING, nullable: true },
+          endDate: { type: Type.STRING, nullable: true },
         },
         required: ['name'],
       },
@@ -597,17 +620,27 @@ ${cleanText.slice(0, 45000)}`;
             ? parsed.rceMaxDeductiblePercent
             : null,
         rceAmountCop: typeof parsed.rceAmountCop === 'number' ? parsed.rceAmountCop : null,
+        rceAmountSmmlv: typeof parsed.rceAmountSmmlv === 'number' ? parsed.rceAmountSmmlv : null,
+        rceBasicPloIncluded:
+          typeof parsed.rceBasicPloIncluded === 'boolean' ? parsed.rceBasicPloIncluded : null,
+        rceStartDate: parsed.rceStartDate ? sanitizeForPostgres(parsed.rceStartDate) : null,
+        rceEndDate: parsed.rceEndDate ? sanitizeForPostgres(parsed.rceEndDate) : null,
+        currency: parsed.currency ? sanitizeForPostgres(parsed.currency) : null,
         rceSubcoverages: Array.isArray(parsed.rceSubcoverages)
           ? parsed.rceSubcoverages.map((s) => sanitizeForPostgres(s))
           : [],
         coverages: Array.isArray(parsed.coverages)
           ? parsed.coverages.map((c) => ({
               name: sanitizeForPostgres(c.name),
+              phase: c.phase || null,
               percentageOfContract: c.percentageOfContract
                 ? sanitizeForPostgres(c.percentageOfContract)
                 : null,
               insuredAmount: typeof c.insuredAmount === 'number' ? c.insuredAmount : null,
+              currency: c.currency ? sanitizeForPostgres(c.currency) : null,
               validityRule: c.validityRule ? sanitizeForPostgres(c.validityRule) : null,
+              startDate: c.startDate ? sanitizeForPostgres(c.startDate) : null,
+              endDate: c.endDate ? sanitizeForPostgres(c.endDate) : null,
             }))
           : [],
       };
@@ -623,6 +656,43 @@ ${cleanText.slice(0, 45000)}`;
   };
 }
 
+const RCE_ADDITIONAL_KEYWORDS: Record<string, string[]> = {
+  CONTRATISTAS_SUBCONTRATISTAS: ['contratista', 'subcontratista'],
+  VEHICULOS_PROPIOS_NO_PROPIOS: ['vehiculo', 'propios y no propios'],
+  RC_CRUZADA: ['cruzada'],
+  RC_PATRONAL: ['patronal'],
+  GASTOS_MEDICOS: ['medico', 'gastos medicos'],
+  EXTRAPATRIMONIALES: ['extrapatrimonial', 'dano moral', 'fisiologico'],
+  LUCRO_CESANTE: ['lucro cesante', 'perjuicios patrimoniales'],
+};
+
+const COVERAGE_STOPWORDS = new Set([
+  'contrato',
+  'poliza',
+  'garantia',
+  'amparo',
+  'riesgo',
+  'pago',
+  'obra',
+  'bien',
+  'servicio',
+  'calidad',
+  'buen',
+  'manejo',
+  'correcta',
+  'inversion',
+  'prestaciones',
+  'sociales',
+  'contractual',
+  'post-contractual',
+]);
+
+function normalizeIsoDateSafe(raw?: string | null): string | null {
+  if (!raw) return null;
+  const parsed = parseIsoDate(raw);
+  return parsed ? formatIsoDate(parsed) : null;
+}
+
 /**
  * Performs deterministic field-by-field audit of one or more quotes/drafts against the saved Pre-policy.
  */
@@ -634,6 +704,16 @@ export function validateQuotesAgainstPrepolicy(
 ): CumplimientoValidationRecord {
   const fieldChecks: CumplimientoFieldCheck[] = [];
   const economicComparison: CumplimientoQuoteEconomicRow[] = [];
+  const smmlv = prepolicy.smmlvValue || COLOMBIA_SMMLV_2026;
+  const trm = prepolicy.trmValue && prepolicy.trmValue > 0 ? prepolicy.trmValue : 4000;
+
+  const toCop = (amount: number | null | undefined, currency?: string | null): number | null => {
+    if (typeof amount !== 'number' || !Number.isFinite(amount)) return null;
+    if (String(currency || 'COP').toUpperCase() === 'USD') {
+      return Math.round(amount * trm);
+    }
+    return amount;
+  };
 
   for (const quote of quotes) {
     let blocking = 0;
@@ -749,9 +829,10 @@ export function validateQuotesAgainstPrepolicy(
     }
 
     if (typeof prepolicy.contractValue === 'number' && prepolicy.contractValue > 0) {
+      const foundContractCop = toCop(quote.contractValue, quote.currency);
       const diff =
-        typeof quote.contractValue === 'number'
-          ? Math.abs(quote.contractValue - prepolicy.contractValue) / prepolicy.contractValue
+        foundContractCop !== null
+          ? Math.abs(foundContractCop - prepolicy.contractValue) / prepolicy.contractValue
           : null;
       const status = diff === null ? 'REVIEW' : diff <= 0.01 ? 'MATCH' : 'MISMATCH';
       pushCheck({
@@ -759,22 +840,53 @@ export function validateQuotesAgainstPrepolicy(
         fieldLabel: 'Valor del Contrato',
         block: 'CONTRATO',
         expectedValue: formatCop(prepolicy.contractValue),
-        foundValue: quote.contractValue ? formatCop(quote.contractValue) : 'No detectado',
+        foundValue: foundContractCop !== null ? formatCop(foundContractCop) : 'No detectado',
         status,
         severity: status === 'MATCH' ? 'INFO' : status === 'MISMATCH' ? 'BLOCKING' : 'WARNING',
         insurerName: quote.insurerName,
       });
     }
 
-    // 4. Amparos exigidos (cobertura, %, monto, vigencia)
+    // 4. Amparos exigidos (cobertura, fase, %, monto COP/USD, fechas exactas)
+    const usedQualityPostIndices = new Set<number>();
+    const hasSplitQuality =
+      prepolicy.requiredCoverages.some(
+        (c) => normalizeText(c.name).includes('calidad') && c.phase === 'CONTRACTUAL'
+      ) &&
+      prepolicy.requiredCoverages.some(
+        (c) => normalizeText(c.name).includes('calidad') && c.phase === 'POST_CONTRACTUAL'
+      );
+
     for (const reqCov of prepolicy.requiredCoverages) {
-      const reqTokens = normalizeText(reqCov.name)
-        .split(' ')
-        .filter((t) => t.length >= 4);
-      const matched = quote.coverages.find((qc) => {
+      const reqNorm = normalizeText(reqCov.name);
+      const reqTokens = reqNorm
+        .split(/[\s()/-]+/)
+        .filter((t) => t.length >= 4 && !COVERAGE_STOPWORDS.has(t));
+      const isQualityCov = reqNorm.includes('calidad');
+
+      const matchedIdx = quote.coverages.findIndex((qc, qIdx) => {
+        if (isQualityCov && hasSplitQuality && usedQualityPostIndices.has(qIdx)) {
+          return false;
+        }
         const qNorm = normalizeText(qc.name);
-        return qNorm === normalizeText(reqCov.name) || reqTokens.some((tok) => qNorm.includes(tok));
+        if (qNorm === reqNorm) return true;
+        if (isQualityCov && qNorm.includes('calidad')) {
+          if (hasSplitQuality && reqCov.phase === 'POST_CONTRACTUAL') {
+            const explicitPost =
+              qc.phase === 'POST_CONTRACTUAL' ||
+              qNorm.includes('post') ||
+              (qc.endDate && prepolicy.contractEndDate && qc.endDate > prepolicy.contractEndDate);
+            return Boolean(explicitPost);
+          }
+          return true;
+        }
+        return reqTokens.length > 0 && reqTokens.some((tok) => qNorm.includes(tok));
       });
+
+      const matched = matchedIdx >= 0 ? quote.coverages[matchedIdx] : undefined;
+      if (matchedIdx >= 0 && isQualityCov && hasSplitQuality) {
+        usedQualityPostIndices.add(matchedIdx);
+      }
 
       if (!matched) {
         pushCheck({
@@ -793,31 +905,114 @@ export function validateQuotesAgainstPrepolicy(
       const expPct = reqCov.percentageNumeric ?? extractPercent(reqCov.percentageOfContract);
       const fndPct = extractPercent(matched.percentageOfContract);
       const pctMismatch = expPct !== null && fndPct !== null && fndPct + 0.01 < expPct;
+      const foundCopAmount = toCop(matched.insuredAmount, matched.currency || quote.currency);
       const amountMismatch =
         typeof reqCov.minimumAmount === 'number' &&
-        typeof matched.insuredAmount === 'number' &&
-        matched.insuredAmount + 1 < reqCov.minimumAmount;
+        foundCopAmount !== null &&
+        foundCopAmount + 1 < reqCov.minimumAmount;
 
-      const status = pctMismatch || amountMismatch ? 'MISMATCH' : 'MATCH';
+      const reqEndIso = normalizeIsoDateSafe(reqCov.estimatedEndDate);
+      const fndEndIso = normalizeIsoDateSafe(matched.endDate);
+      const dateMismatch = Boolean(reqEndIso && fndEndIso && fndEndIso < reqEndIso);
+
+      const status = pctMismatch || amountMismatch || dateMismatch ? 'MISMATCH' : 'MATCH';
       pushCheck({
         fieldKey: `coverage.${reqCov.id}`,
         fieldLabel: `Amparo: ${reqCov.name}`,
         block: 'AMPAROS',
-        expectedValue: `${reqCov.percentageOfContract || '-'} | ${formatCop(reqCov.minimumAmount)} | ${reqCov.validityRule || '-'}`,
-        foundValue: `${matched.percentageOfContract || '-'} | ${formatCop(matched.insuredAmount)} | ${matched.validityRule || '-'}`,
+        expectedValue: `${reqCov.percentageOfContract || '-'} | ${formatCop(reqCov.minimumAmount)} | ${reqEndIso || reqCov.validityRule || '-'}`,
+        foundValue: `${matched.percentageOfContract || '-'} | ${formatCop(foundCopAmount)} | ${fndEndIso || matched.validityRule || '-'}`,
         status,
         severity: status === 'MATCH' ? 'INFO' : 'BLOCKING',
         insurerName: quote.insurerName,
         detail: pctMismatch
           ? `Porcentaje inferior al exigido (${fndPct}% vs ${expPct}%)`
           : amountMismatch
-            ? `Valor asegurado inferior al mínimo (${formatCop(matched.insuredAmount)} vs ${formatCop(reqCov.minimumAmount)})`
-            : undefined,
+            ? `Valor asegurado inferior al mínimo (${formatCop(foundCopAmount)} vs ${formatCop(reqCov.minimumAmount)})`
+            : dateMismatch
+              ? `Vigencia final inferior a la exigida (${fndEndIso} vs ${reqEndIso})`
+              : undefined,
       });
     }
 
     // 5. RCE Derivada (si aplica)
     if (prepolicy.rceRequirement?.required) {
+      const expectedRceCop =
+        prepolicy.rceRequirement.amountCop ??
+        (typeof prepolicy.rceRequirement.amountSmmlv === 'number' &&
+        prepolicy.rceRequirement.amountSmmlv > 0
+          ? Math.round(prepolicy.rceRequirement.amountSmmlv * smmlv)
+          : typeof prepolicy.rceRequirement.suggestedMinSmmlv === 'number' &&
+              prepolicy.rceRequirement.suggestedMinSmmlv > 0
+            ? Math.round(prepolicy.rceRequirement.suggestedMinSmmlv * smmlv)
+            : null);
+
+      const foundRceCop =
+        toCop(quote.rceAmountCop, quote.currency) ??
+        (typeof quote.rceAmountSmmlv === 'number' && quote.rceAmountSmmlv > 0
+          ? Math.round(quote.rceAmountSmmlv * smmlv)
+          : null);
+
+      const foundRceSubs = (quote.rceSubcoverages || []).map((s) => normalizeText(s));
+
+      if (foundRceCop === null && foundRceSubs.length === 0 && quote.rceBasicPloIncluded !== true) {
+        pushCheck({
+          fieldKey: 'rce.policy',
+          fieldLabel: 'Póliza RCE Derivada (Independiente)',
+          block: 'RCE',
+          expectedValue: expectedRceCop ? formatCop(expectedRceCop) : 'RCE Derivada requerida',
+          foundValue: 'No detectada en la cotización/borrador',
+          status: 'MISSING',
+          severity: 'BLOCKING',
+          insurerName: quote.insurerName,
+        });
+      } else {
+        if (expectedRceCop && foundRceCop !== null && foundRceCop + 1 < expectedRceCop) {
+          pushCheck({
+            fieldKey: 'rce.amount',
+            fieldLabel: 'Cuantía RCE Derivada (SMMLV)',
+            block: 'RCE',
+            expectedValue: formatCop(expectedRceCop),
+            foundValue: formatCop(foundRceCop),
+            status: 'MISMATCH',
+            severity: 'BLOCKING',
+            insurerName: quote.insurerName,
+          });
+        }
+        if (
+          prepolicy.rceRequirement.basicPloIncluded !== false &&
+          quote.rceBasicPloIncluded === false
+        ) {
+          pushCheck({
+            fieldKey: 'rce.plo',
+            fieldLabel: 'RCE Amparo Básico (PLO)',
+            block: 'RCE',
+            expectedValue: 'Predios, Labores y Operaciones incluido',
+            foundValue: 'Excluido / No incluido',
+            status: 'MISMATCH',
+            severity: 'BLOCKING',
+            insurerName: quote.insurerName,
+          });
+        }
+        for (const add of prepolicy.rceRequirement.additionalCoverages || []) {
+          if (!add.included) continue;
+          const keywords = RCE_ADDITIONAL_KEYWORDS[add.code] || [normalizeText(add.label)];
+          const hasAdd = foundRceSubs.some((sub) => keywords.some((kw) => sub.includes(kw)));
+          if (!hasAdd) {
+            pushCheck({
+              fieldKey: `rce.add.${add.code}`,
+              fieldLabel: `RCE Adicional: ${add.label}`,
+              block: 'RCE',
+              expectedValue: add.sublimitSmmlv ? `${add.sublimitSmmlv} SMMLV` : 'Requerido',
+              foundValue: 'No incluido en RCE cotizada',
+              status: 'MISSING',
+              severity: 'BLOCKING',
+              insurerName: quote.insurerName,
+            });
+          }
+        }
+      }
+
       if (
         prepolicy.legalRegime === 'ESTATAL_LEY_80' &&
         typeof quote.rceMaxDeductiblePercent === 'number' &&

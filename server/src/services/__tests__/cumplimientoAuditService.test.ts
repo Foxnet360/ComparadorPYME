@@ -163,6 +163,8 @@ describe('cumplimientoAuditService', () => {
             contractValue: 200_000_000,
             premiumAnnual: 1_850_000,
             ratePercent: 0.92,
+            rceAmountCop: 200 * 1_750_905,
+            rceBasicPloIncluded: true,
             coverages: [
               {
                 name: 'Cumplimiento del Contrato',
@@ -249,6 +251,93 @@ describe('cumplimientoAuditService', () => {
 
       expect(result.overallStatus).toBe('COMPLIANT');
       expect(result.economicComparison).toHaveLength(2);
+    });
+
+    it('detects missing RCE additionals, missing Post-contractual Quality phase, date mismatch, and converts USD quotes via TRM', () => {
+      const prepolicy = makeBasePrepolicy({
+        trmValue: 4000,
+        contractValue: 400_000_000, // $100,000 USD * 4000
+        contractStartDate: '2026-04-01',
+        contractEndDate: '2026-10-01',
+        requiredCoverages: [
+          {
+            id: 'cov-q1',
+            name: 'Calidad del Servicio (Contractual)',
+            phase: 'CONTRACTUAL',
+            percentageOfContract: '10%',
+            percentageNumeric: 10,
+            minimumAmount: 40_000_000,
+            estimatedStartDate: '2026-04-01',
+            estimatedEndDate: '2026-10-01',
+            isMandatory: true,
+          },
+          {
+            id: 'cov-q2',
+            name: 'Calidad del Servicio (Post-contractual)',
+            phase: 'POST_CONTRACTUAL',
+            percentageOfContract: '10%',
+            percentageNumeric: 10,
+            minimumAmount: 40_000_000,
+            estimatedStartDate: '2026-10-01',
+            estimatedEndDate: '2027-10-01',
+            isMandatory: true,
+          },
+        ],
+        rceRequirement: {
+          required: true,
+          basicPloIncluded: true,
+          amountSmmlv: 200,
+          subcoverages: ['PLO'],
+          additionalCoverages: [
+            { code: 'RC_PATRONAL', label: 'RC Patronal', included: true },
+            { code: 'RC_CRUZADA', label: 'RC Cruzada', included: true },
+          ],
+        },
+      });
+
+      const res = validateQuotesAgainstPrepolicy(
+        prepolicy,
+        [
+          {
+            fileName: 'usd_quote.pdf',
+            insurerName: 'Chubb USD',
+            currency: 'USD',
+            contractorName: 'CONSTRUCTORA ANDINA SAS',
+            contractorNit: '900123456-1',
+            beneficiaryName: 'ALCALDIA MUNICIPAL DE PRUEBA',
+            beneficiaryNit: '890980123-4',
+            contractNumber: 'CT-2026-045',
+            contractValue: 100_000, // USD -> 400M COP
+            rceAmountCop: 200 * 1_750_905, // COP or USD converted
+            rceBasicPloIncluded: true,
+            rceSubcoverages: ['PLO', 'RC Patronal'], // missing RC Cruzada
+            coverages: [
+              {
+                name: 'Calidad del Servicio',
+                phase: 'CONTRACTUAL',
+                percentageOfContract: '10%',
+                insuredAmount: 10_000, // USD -> 40M COP
+                endDate: '2026-09-01', // shorter than 2026-10-01
+              },
+            ],
+          },
+        ],
+        'COTIZACION'
+      );
+
+      // contractValue USD matches 400M COP
+      expect(res.fieldChecks.find((c) => c.fieldKey === 'contractValue')?.status).toBe('MATCH');
+      // Contractual Quality matched with endDate mismatch
+      expect(res.fieldChecks.find((c) => c.fieldKey === 'coverage.cov-q1')?.status).toBe(
+        'MISMATCH'
+      );
+      // Post-contractual Quality did NOT collide with contractual row -> MISSING
+      expect(res.fieldChecks.find((c) => c.fieldKey === 'coverage.cov-q2')?.status).toBe('MISSING');
+      // Missing RC Cruzada flagged
+      expect(res.fieldChecks.find((c) => c.fieldKey === 'rce.add.RC_CRUZADA')?.status).toBe(
+        'MISSING'
+      );
+      expect(res.overallStatus).toBe('REJECTED_RISK');
     });
   });
 });
