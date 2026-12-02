@@ -81,28 +81,3 @@ export const isAdvancedAnalysisEnabled = (): boolean => {
   }
   return FEATURES.ADVANCED_ANALYSIS;
 };
-
-/**
- * Check if V2.1 fixes are enabled
- * Controls deductible extraction, uncategorized coverages,
- * RAG optimization, auto-enrichment, and risk visualizations
- */
-export const isV21FixesEnabled = (): boolean => {
-  return FEATURES.V2_1_FIXES;
-};
-
-/**
- * Check if V2.2 fixes are enabled
- * Controls RAG precision, anti-hallucination, scoring defaults,
- * deductible matrix, audit business context, premium IVA toggle
- */
-export const isV22FixesEnabled = (): boolean => {
-  return FEATURES.V2_2_FIXES;
-};
-
-/**
- * Check if a specific feature is enabled
- */
-export const isFeatureEnabled = (feature: keyof typeof FEATURES): boolean => {
-  return FEATURES[feature] ?? false;
-};

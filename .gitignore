@@ -55,3 +55,6 @@ Ejemplos/
 # Gentle AI / Pi caches
 .pi/
 
+# Generated PDF reports
+Reporte_Ejecutivo_*.pdf
+

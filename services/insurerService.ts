@@ -34,15 +34,13 @@ export const insurerService = {
       const response = await apiClient.fetch(
         `/insurers${includeInactive ? '?includeInactive=true' : ''}`
       );
-      if (response.ok) {
-        const data = await response.json();
-        if (Array.isArray(data?.insurers) && data.insurers.length > 0) {
-          insurersCache = data.insurers.map((ins: InsurerEntity) => ({
-            ...ins,
-            svgBadgeUri: ins.svgBadgeUri || buildInsurerSvgDataUri(ins.name, ins),
-          }));
-          return insurersCache;
-        }
+      const data = await response.json();
+      if (Array.isArray(data?.insurers) && data.insurers.length > 0) {
+        insurersCache = data.insurers.map((ins: InsurerEntity) => ({
+          ...ins,
+          svgBadgeUri: ins.svgBadgeUri || buildInsurerSvgDataUri(ins.name, ins),
+        }));
+        return insurersCache;
       }
     } catch (err) {
       console.warn('Failed to fetch insurers from API, falling back to local catalog:', err);
@@ -59,11 +57,6 @@ export const insurerService = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
     });
-
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.error || `Error creating insurer (${response.status})`);
-    }
 
     const data = await response.json();
     const created: InsurerEntity = {
@@ -95,11 +88,6 @@ export const insurerService = {
       body: JSON.stringify(input),
     });
 
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.error || `Error updating insurer (${response.status})`);
-    }
-
     const data = await response.json();
     const updated: InsurerEntity = {
       ...data.insurer,
@@ -123,11 +111,6 @@ export const insurerService = {
       method: 'DELETE',
     });
 
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.error || `Error deleting insurer (${response.status})`);
-    }
-
     insurersCache = insurersCache.filter((i) => i.id !== id && i.code !== id);
     return await response.json();
   },
@@ -139,10 +122,6 @@ export const insurerService = {
     const response = await apiClient.fetch('/insurers/seed', {
       method: 'POST',
     });
-
-    if (!response.ok) {
-      throw new Error(`Error synchronizing catalog (${response.status})`);
-    }
 
     const data = await response.json();
     if (Array.isArray(data?.insurers)) {

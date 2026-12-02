@@ -86,11 +86,11 @@ const ComparisonReport: React.FC<ComparisonReportProps> = ({
     isAdvancedAnalysisEnabled() &&
     report.quotes.some(
       (q) =>
-        q.clauseValidation ||
-        q.deductibleAnalysis ||
-        q.contextualRisk ||
-        q.warrantyCompliance ||
-        q.legalOpinion
+        Boolean(q.clauseValidation?.results && q.clauseValidation.results.length > 0) ||
+        Boolean(q.deductibleAnalysis) ||
+        Boolean(q.contextualRisk) ||
+        Boolean(q.warrantyCompliance) ||
+        Boolean(q.legalOpinion)
     );
 
   return (

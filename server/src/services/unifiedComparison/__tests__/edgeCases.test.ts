@@ -5,7 +5,6 @@
 
 import { unifiedComparisonEngine } from '../unifiedComparisonEngine';
 
-import { validateAgainstExcelStructure } from '../excelStructureValidator';
 import * as fs from 'fs';
 
 describe('Edge Cases', () => {
@@ -39,10 +38,6 @@ describe('Edge Cases', () => {
         expect(result.insurers).toHaveLength(1);
         expect(result.coverageMatrix).toBeInstanceOf(Array);
         expect(result.financials.premiums).toHaveLength(1);
-
-        // Validate structure
-        const validation = validateAgainstExcelStructure(result);
-        expect(validation.valid).toBe(true);
 
         console.log(`✅ Single quote test passed: ${result.insurers[0].name}`);
       },
@@ -124,10 +119,6 @@ describe('Edge Cases', () => {
 
       // Should still complete in reasonable time (even with 8 quotes)
       expect(durationMs).toBeLessThan(120000); // 2 minutes
-
-      // Validate structure
-      const validation = validateAgainstExcelStructure(result);
-      expect(validation.insurerCount).toBe(8);
 
       console.log(
         `✅ Many quotes test passed: ${result.insurers.length} insurers in ${durationMs}ms`

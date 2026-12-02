@@ -11,26 +11,12 @@ import type {
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
-async function parseOrThrow<T>(res: Response): Promise<T> {
-  if (!res.ok) {
-    let message = `Error ${res.status}`;
-    try {
-      const err = (await res.json()) as { message?: string; error?: string };
-      message = err.message || err.error || message;
-    } catch {
-      // ignore non-json error body
-    }
-    throw new Error(message);
-  }
+async function parseJson<T>(res: Response): Promise<T> {
   return (await res.json()) as T;
 }
 
 export async function listCumplimientoCases(): Promise<CumplimientoCase[]> {
-  return parseOrThrow(await apiClient.fetch('/cumplimiento/cases', { method: 'GET' }));
-}
-
-export async function getCumplimientoCase(id: string): Promise<CumplimientoCase> {
-  return parseOrThrow(await apiClient.fetch(`/cumplimiento/cases/${id}`, { method: 'GET' }));
+  return parseJson(await apiClient.fetch('/cumplimiento/cases', { method: 'GET' }));
 }
 
 export async function extractCumplimientoPrepolicy(params: {
@@ -49,7 +35,7 @@ export async function extractCumplimientoPrepolicy(params: {
   if (params.title) form.append('title', params.title);
   if (params.clientId) form.append('clientId', params.clientId);
 
-  return parseOrThrow(
+  return parseJson(
     await apiClient.fetch('/cumplimiento/cases/extract', {
       method: 'POST',
       body: form,
@@ -67,7 +53,7 @@ export async function updateCumplimientoCase(
     checklistData?: CumplimientoChecklistItem[];
   }
 ): Promise<CumplimientoCase> {
-  return parseOrThrow(
+  return parseJson(
     await apiClient.fetch(`/cumplimiento/cases/${id}`, {
       method: 'PATCH',
       headers: JSON_HEADERS,
@@ -91,7 +77,7 @@ export async function validateCumplimientoQuotes(params: {
     form.append('clauseIds', JSON.stringify(params.clauseIds));
   }
 
-  return parseOrThrow(
+  return parseJson(
     await apiClient.fetch(`/cumplimiento/cases/${params.caseId}/validate`, {
       method: 'POST',
       body: form,
@@ -107,7 +93,7 @@ export async function createCumplimientoModification(params: {
   for (const file of params.files) {
     form.append('governingDocument', file);
   }
-  return parseOrThrow(
+  return parseJson(
     await apiClient.fetch(`/cumplimiento/cases/${params.parentCaseId}/modifications`, {
       method: 'POST',
       body: form,
@@ -116,10 +102,7 @@ export async function createCumplimientoModification(params: {
 }
 
 export async function deleteCumplimientoCase(id: string): Promise<void> {
-  const res = await apiClient.fetch(`/cumplimiento/cases/${id}`, { method: 'DELETE' });
-  if (!res.ok && res.status !== 204) {
-    throw new Error(`No se pudo eliminar el caso (${res.status})`);
-  }
+  await apiClient.fetch(`/cumplimiento/cases/${id}`, { method: 'DELETE' });
 }
 
 export interface CumplimientoTrmInfo {
@@ -131,5 +114,5 @@ export interface CumplimientoTrmInfo {
 }
 
 export async function fetchOfficialTrm(): Promise<CumplimientoTrmInfo> {
-  return parseOrThrow(await apiClient.fetch('/cumplimiento/trm', { method: 'GET' }));
+  return parseJson(await apiClient.fetch('/cumplimiento/trm', { method: 'GET' }));
 }

@@ -45,16 +45,22 @@ export interface OrgDirectoryEntry {
 
 export const clientDelegationService = {
   async listOrgMembers(orgId: string): Promise<OrgMemberSummary[]> {
-    const res = await apiClient.fetch(`/organizations/${orgId}/members`);
-    if (!res.ok) return [];
-    const data = (await res.json()) as OrgMemberSummary[];
-    return Array.isArray(data) ? data : [];
+    try {
+      const res = await apiClient.fetch(`/organizations/${orgId}/members`);
+      const data = (await res.json()) as OrgMemberSummary[];
+      return Array.isArray(data) ? data : [];
+    } catch {
+      return [];
+    }
   },
 
   async listClientShares(clientId: string): Promise<ClientShare[]> {
-    const res = await apiClient.fetch(`/clients/${clientId}/shares`);
-    if (!res.ok) return [];
-    return (await res.json()) as ClientShare[];
+    try {
+      const res = await apiClient.fetch(`/clients/${clientId}/shares`);
+      return (await res.json()) as ClientShare[];
+    } catch {
+      return [];
+    }
   },
 
   async shareClient(
@@ -67,20 +73,13 @@ export const clientDelegationService = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sharedWithUserId, permission }),
     });
-    if (!res.ok) {
-      const err = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
-      throw new Error(err.message || err.error || 'No se pudo compartir el cliente.');
-    }
     return (await res.json()) as ClientShare;
   },
 
   async unshareClient(clientId: string, targetUserId: string): Promise<void> {
-    const res = await apiClient.fetch(`/clients/${clientId}/share/${targetUserId}`, {
+    await apiClient.fetch(`/clients/${clientId}/share/${targetUserId}`, {
       method: 'DELETE',
     });
-    if (!res.ok) {
-      throw new Error('No se pudo revocar el acceso compartido.');
-    }
   },
 
   async delegateClient(
@@ -91,26 +90,19 @@ export const clientDelegationService = {
       notes?: string;
     }
   ): Promise<void> {
-    const res = await apiClient.fetch(`/clients/${clientId}/delegate`, {
+    await apiClient.fetch(`/clients/${clientId}/delegate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    if (!res.ok) {
-      const err = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
-      throw new Error(err.message || err.error || 'No se pudo delegar el cliente.');
-    }
   },
 
   async updateLeadStatus(clientId: string, leadStatus: LeadStatus, notes?: string): Promise<void> {
-    const res = await apiClient.fetch(`/clients/${clientId}/lead-status`, {
+    await apiClient.fetch(`/clients/${clientId}/lead-status`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ leadStatus, notes }),
     });
-    if (!res.ok) {
-      throw new Error('No se pudo actualizar el estado del lead.');
-    }
   },
 
   async getDelegationAudit(params?: {
@@ -121,14 +113,20 @@ export const clientDelegationService = {
     if (params?.clientId) qs.set('clientId', params.clientId);
     if (params?.advisorId) qs.set('advisorId', params.advisorId);
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
-    const res = await apiClient.fetch(`/clients/delegations/audit${suffix}`);
-    if (!res.ok) return [];
-    return (await res.json()) as DelegationAuditEntry[];
+    try {
+      const res = await apiClient.fetch(`/clients/delegations/audit${suffix}`);
+      return (await res.json()) as DelegationAuditEntry[];
+    } catch {
+      return [];
+    }
   },
 
   async searchOrgDirectory(search: string): Promise<OrgDirectoryEntry[]> {
-    const res = await apiClient.fetch(`/clients/directory?search=${encodeURIComponent(search)}`);
-    if (!res.ok) return [];
-    return (await res.json()) as OrgDirectoryEntry[];
+    try {
+      const res = await apiClient.fetch(`/clients/directory?search=${encodeURIComponent(search)}`);
+      return (await res.json()) as OrgDirectoryEntry[];
+    } catch {
+      return [];
+    }
   },
 };

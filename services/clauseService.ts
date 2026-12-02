@@ -71,9 +71,6 @@ export const clauseService = {
       if (productName) queryParams.append('productName', productName);
 
       const response = await apiClient.fetch(`/documents/check-existing?${queryParams.toString()}`);
-      if (!response.ok) {
-        return { exists: false, document: null, count: 0 };
-      }
       const data = await response.json();
       return {
         exists: !!data.exists,

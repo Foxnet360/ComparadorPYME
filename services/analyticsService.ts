@@ -77,64 +77,60 @@ export const analyticsService = {
     if (!_simulateDemo) {
       try {
         const res = await apiClient.fetch('/api/analytics/executive?timeframeDays=90');
-        if (res.ok) {
-          const json = await res.json();
-          if (json?.success && json?.data) {
-            const apiData = json.data;
-            const currentAlly =
-              cachedAllies.find((a) => a.id === allyId) ||
-              DEMO_ALLIES.find((a) => a.id === allyId) ||
-              DEMO_ALLIES[0]!;
+        const json = await res.json();
+        if (json?.success && json?.data) {
+          const apiData = json.data;
+          const currentAlly =
+            cachedAllies.find((a) => a.id === allyId) ||
+            DEMO_ALLIES.find((a) => a.id === allyId) ||
+            DEMO_ALLIES[0]!;
 
-            const result: ExecutiveAnalyticsData = {
-              role: (apiData.role as UserRole) || role,
-              allyId,
-              allyName: currentAlly.name,
-              totalComparisons: apiData.totalComparisons ?? 0,
-              soldCount: apiData.soldCount ?? 0,
-              conversionRate: apiData.conversionRate ?? 0,
-              totalPremium: apiData.totalPremium ?? 0,
-              activeProspects: Math.max(
-                0,
-                (apiData.totalComparisons ?? 0) - (apiData.soldCount ?? 0)
-              ),
-              avgProcessTimeMinutes: apiData.avgProcessTimeMinutes ?? 12,
-              domainDistribution: (apiData.domainDistribution || []).map((d: any) => ({
-                domainId: d.domainId,
-                domainName: DOMAIN_NAMES[d.domainId] || d.domainName || d.domainId,
-                count: d.count,
-                percentage: d.percentage,
-              })),
-              insurerDistribution: apiData.insurerDistribution || [],
-              analystPerformance: apiData.analystPerformance,
-              daasMetrics: apiData.daasMetrics,
-              isSimulated: false,
-            };
+          const result: ExecutiveAnalyticsData = {
+            role: (apiData.role as UserRole) || role,
+            allyId,
+            allyName: currentAlly.name,
+            totalComparisons: apiData.totalComparisons ?? 0,
+            soldCount: apiData.soldCount ?? 0,
+            conversionRate: apiData.conversionRate ?? 0,
+            totalPremium: apiData.totalPremium ?? 0,
+            activeProspects: Math.max(
+              0,
+              (apiData.totalComparisons ?? 0) - (apiData.soldCount ?? 0)
+            ),
+            avgProcessTimeMinutes: apiData.avgProcessTimeMinutes ?? 12,
+            domainDistribution: (apiData.domainDistribution || []).map((d: any) => ({
+              domainId: d.domainId,
+              domainName: DOMAIN_NAMES[d.domainId] || d.domainName || d.domainId,
+              count: d.count,
+              percentage: d.percentage,
+            })),
+            insurerDistribution: apiData.insurerDistribution || [],
+            analystPerformance: apiData.analystPerformance,
+            daasMetrics: apiData.daasMetrics,
+            isSimulated: false,
+          };
 
-            // Attach live/server aiBenchmarks if provided by backend, or standard calibrated defaults
-            if (role === 'super_admin' && (apiData as any).aiBenchmarks) {
-              result.aiBenchmarks = (apiData as any).aiBenchmarks;
-            }
-
-            // Fetch market benchmark for ally_admin and super_admin
-            if (role === 'ally_admin' || role === 'super_admin') {
-              try {
-                const bRes = await apiClient.fetch(
-                  '/api/analytics/daas/market-index?domain=pyme&periodMonths=6'
-                );
-                if (bRes.ok) {
-                  const bJson = await bRes.json();
-                  if (bJson?.success && bJson?.data) {
-                    result.marketBenchmark = bJson.data;
-                  }
-                }
-              } catch {
-                // Ignore benchmark fetch error in fail-soft mode
-              }
-            }
-
-            return result;
+          // Attach live/server aiBenchmarks if provided by backend, or standard calibrated defaults
+          if (role === 'super_admin' && (apiData as any).aiBenchmarks) {
+            result.aiBenchmarks = (apiData as any).aiBenchmarks;
           }
+
+          // Fetch market benchmark for ally_admin and super_admin
+          if (role === 'ally_admin' || role === 'super_admin') {
+            try {
+              const bRes = await apiClient.fetch(
+                '/api/analytics/daas/market-index?domain=pyme&periodMonths=6'
+              );
+              const bJson = await bRes.json();
+              if (bJson?.success && bJson?.data) {
+                result.marketBenchmark = bJson.data;
+              }
+            } catch {
+              // Ignore benchmark fetch error in fail-soft mode
+            }
+          }
+
+          return result;
         }
       } catch (err) {
         console.warn(
@@ -439,11 +435,9 @@ export const analyticsService = {
       const res = await apiClient.fetch(
         `/api/analytics/daas/market-index?domain=${encodeURIComponent(domain)}&periodMonths=${periodMonths}`
       );
-      if (res.ok) {
-        const json = await res.json();
-        if (json?.success) {
-          return json.data;
-        }
+      const json = await res.json();
+      if (json?.success) {
+        return json.data;
       }
     } catch (err) {
       console.warn('Failed to fetch DaaS market index:', err);

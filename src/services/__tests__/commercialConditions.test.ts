@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   COMMERCIAL_CONDITION_FIELDS,
   extractCommercialConditionsFromReport,
@@ -6,6 +6,22 @@ import {
 } from '../../data/commercialPolicies';
 import { generatePDF } from '../../../services/pdfService';
 import type { ComparisonReport, MatrixRow, QuoteAnalysis } from '../../../types';
+
+// Mock jsPDF save to prevent writing PDFs to repo root during tests
+vi.mock('jspdf', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('jspdf')>();
+  const jsPDF = actual.default;
+
+  return {
+    ...actual,
+    default: class MockJsPDF extends jsPDF {
+      constructor(...args: ConstructorParameters<typeof jsPDF>) {
+        super(...args);
+        this.save = (() => this) as typeof this.save;
+      }
+    },
+  };
+});
 
 describe('Commercial Conditions in Quotes', () => {
   it('defines the 5 canonical commercial condition fields', () => {

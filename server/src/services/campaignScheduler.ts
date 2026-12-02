@@ -14,6 +14,7 @@
 import cron from 'node-cron';
 import { supabase, handleDbError } from '../repositories/baseRepository';
 import { runCampaignTick } from './campaignService';
+import { runRenewalDetection } from './renewalDetection';
 
 export interface SchedulerLock {
   acquire(): Promise<boolean>;
@@ -98,6 +99,8 @@ export function createSupabaseAdvisoryLock(lockKey: number = CAMPAIGN_LOCK_KEY):
   };
 }
 
+const DEFAULT_DETECTION_HORIZON_DAYS = 60;
+
 let activeScheduler: CampaignSchedulerHandle | null = null;
 
 /**
@@ -111,10 +114,23 @@ export function startCampaignScheduler(
   if (activeScheduler) {
     return activeScheduler;
   }
+  const parsedHorizon = Number(env.RENEWAL_DETECTION_HORIZON_DAYS);
+  const horizonDays =
+    Number.isFinite(parsedHorizon) && parsedHorizon > 0
+      ? parsedHorizon
+      : DEFAULT_DETECTION_HORIZON_DAYS;
+
   const scheduler = createCampaignScheduler({
     enabled: env.CAMPAIGN_SCHEDULER_ENABLED === 'true',
     schedule: env.CAMPAIGN_SCHEDULER_CRON || '0 6 * * *',
-    tick: () => runCampaignTick({}),
+    tick: async () => {
+      try {
+        await runRenewalDetection({ horizonDays });
+      } catch (err) {
+        console.error('❌ [campaignScheduler] Renewal detection failed:', err);
+      }
+      return runCampaignTick({});
+    },
     lock: createSupabaseAdvisoryLock(),
   });
   activeScheduler = scheduler;

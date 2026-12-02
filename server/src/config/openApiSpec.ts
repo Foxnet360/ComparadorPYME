@@ -211,14 +211,6 @@ export function getUnifiedOpenApiDocument(): OpenApiDocument {
           responses: { '200': { description: 'Renewals list' } },
         },
       },
-      '/api/v1/analytics/summary': {
-        get: {
-          tags: ['Analytics'],
-          summary: 'Executive analytics summary with real conversion and premium totals',
-          security: [{ BearerAuth: [] }],
-          responses: { '200': { description: 'Executive analytics KPIs' } },
-        },
-      },
       '/api/v1/webhooks': {
         get: {
           tags: ['Webhooks'],

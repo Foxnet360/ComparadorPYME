@@ -72,7 +72,7 @@ describe('premiumExtractor', () => {
     });
 
     it('should flag premium above maximum', () => {
-      const result = validatePremium(600000000);
+      const result = validatePremium(60_000_000_000);
       expect(result.valid).toBe(true);
       expect(result.suspect).toBe(true);
     });

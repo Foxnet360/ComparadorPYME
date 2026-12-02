@@ -139,49 +139,6 @@ export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   preferTwoStagePipeline: process.env.PREFER_TWO_STAGE_PIPELINE === 'true',
 };
 
-// Development configuration - for testing
-export const DEVELOPMENT_FLAGS: FeatureFlags = {
-  ...DEFAULT_FEATURE_FLAGS,
-  learningEngine: false, // Disable in dev to avoid side effects
-  granularComparisonSchema: true, // Keep disabled by default until verified
-  deepClauseValidation: false, // Not ready for general use even in dev
-  enablePremiumEquationAudit: true,
-  enableClaimDeductibleSimulator: true,
-  enableActiveOntologyDisambiguation: true,
-  enableTwoStageExtraction: true,
-  preferTwoStagePipeline: false,
-};
-
-// Production rollout configuration - gradual activation
-export const PRODUCTION_ROLLOUT_FLAGS: FeatureFlags = {
-  ...DEFAULT_FEATURE_FLAGS,
-  structuredClauseExtraction: true,
-  semanticCoverageOntology: true,
-  variableComparisonEngine: true,
-  learningEngine: true,
-  useTemplateGraphPipeline: false,
-  templateBbvaV1: false,
-  templateSbsV1: false,
-  templateMapfreV1: false,
-  graphLearningEnabled: false,
-  useUnifiedGraphCanonicalization: false,
-  useUnifiedTemplateHints: false,
-  useUnifiedTemplateHintsBbva: false,
-  useUnifiedTemplateHintsSbs: false,
-  useUnifiedTemplateHintsMapfre: false,
-  useLegacyCoverageMatcher: false,
-  useLegacyDeductibleParser: false,
-  useLegacyChatOnlyRAG: false,
-  granularComparisonSchema: true,
-  deepClauseValidation: false,
-  enablePremiumEquationAudit: true,
-  enableClaimDeductibleSimulator: true,
-  enableActiveOntologyDisambiguation: true,
-  enableGeminiContextCaching: process.env.ENABLE_GEMINI_CONTEXT_CACHING !== 'false',
-  enableTwoStageExtraction: process.env.ENABLE_TWO_STAGE_EXTRACTION !== 'false',
-  preferTwoStagePipeline: process.env.PREFER_TWO_STAGE_PIPELINE === 'true',
-};
-
 // Maps recognized env var names to FeatureFlags keys. Fixes the old key
 // derivation bug (lowercase + strip underscores did not match camelCase keys).
 const ENV_FLAG_MAP: Record<string, keyof FeatureFlags> = {

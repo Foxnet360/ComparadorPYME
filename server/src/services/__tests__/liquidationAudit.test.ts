@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { generateExcelBuffer } from '../excelGenerator';
-import { transformQuotesToMatrix } from '../matrixTransformer';
+import { transformQuotesToMatrix } from '../unifiedComparison/matrixTransformer';
 import { QuoteAnalysis } from '../../types';
 
 describe('Auditoría Integral de Liquidación Financiera PYME (AXA, CHUBB, SBS, SURA)', () => {

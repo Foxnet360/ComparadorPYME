@@ -7,14 +7,31 @@
 
 import React, { useState } from 'react';
 import { usePortfolio } from '../contexts/PortfolioContext';
+import { useAuth } from '../contexts/AuthContext';
 import { ConfirmModal } from '../components/common/ConfirmModal';
-import type { PortfolioClient, PortfolioRenewal } from '../types';
+import { CampaignWindowConfig } from '../components/CampaignWindowConfig';
+import type { PortfolioClient, PortfolioRenewal, UserProfile } from '../types';
 
 interface PortfolioProps {
   onOpenRenewal?: (renewalId: string) => void;
+  currentUserRole?: UserProfile['role'];
 }
 
-const Portfolio: React.FC<PortfolioProps> = ({ onOpenRenewal }) => {
+function useOptionalUserRole(explicitRole?: UserProfile['role']): UserProfile['role'] | undefined {
+  let contextRole: UserProfile['role'] | undefined;
+  try {
+    contextRole = useAuth().currentUser?.role;
+  } catch {
+    contextRole = undefined;
+  }
+  return explicitRole ?? contextRole;
+}
+
+const Portfolio: React.FC<PortfolioProps> = ({ onOpenRenewal, currentUserRole }) => {
+  const userRole = useOptionalUserRole(currentUserRole);
+  const isAdmin = userRole === 'super_admin' || userRole === 'ally_admin';
+  const [showCampaignConfig, setShowCampaignConfig] = useState(false);
+
   const {
     clients,
     policies,
@@ -102,7 +119,32 @@ const Portfolio: React.FC<PortfolioProps> = ({ onOpenRenewal }) => {
 
   return (
     <section aria-label="Portafolio de clientes" className="space-y-6">
-      <h1 className="text-2xl font-bold text-slate-800">Portafolio</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-slate-800">Portafolio</h1>
+        {isAdmin && (
+          <button
+            type="button"
+            aria-expanded={showCampaignConfig}
+            aria-controls="campaign-config-panel"
+            onClick={() => setShowCampaignConfig((prev) => !prev)}
+            className="border border-slate-300 bg-white text-slate-700 rounded px-3 py-1.5 text-sm font-medium hover:bg-slate-50"
+          >
+            {showCampaignConfig ? 'Ocultar configuración de campañas' : 'Configurar campañas'}
+          </button>
+        )}
+      </div>
+
+      {isAdmin && showCampaignConfig && (
+        <div
+          id="campaign-config-panel"
+          className="border border-slate-200 bg-slate-50 rounded-lg p-4 space-y-2"
+        >
+          <h2 className="text-base font-semibold text-slate-800">
+            Campañas automáticas de vencimiento
+          </h2>
+          <CampaignWindowConfig />
+        </div>
+      )}
 
       {error && <p role="alert">Error al cargar el portafolio: {error}</p>}
       {actionError && <p role="alert">{actionError}</p>}

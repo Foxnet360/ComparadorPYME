@@ -189,46 +189,44 @@ export const storageService = {
       // AUTH-2: the backend derives user_id from the Bearer token; sending
       // ?userId= is a spoofing vector and is rejected with 400.
       const response = await apiClient.fetch('/history');
-      if (response.ok !== false) {
-        backendReachable = true;
-        const rawData = await response.json();
-        const cloudHistory: Array<{
-          id: string;
-          user_id?: string;
-          client_id?: string;
-          created_at?: string;
-          client_name?: string;
-          metadata?: Record<string, unknown>;
-          analysis_result?: { quotes?: QuoteAnalysis[] };
-        }> = Array.isArray(rawData) ? rawData : Array.isArray(rawData?.data) ? rawData.data : [];
+      backendReachable = true;
+      const rawData = await response.json();
+      const cloudHistory: Array<{
+        id: string;
+        user_id?: string;
+        client_id?: string;
+        created_at?: string;
+        client_name?: string;
+        metadata?: Record<string, unknown>;
+        analysis_result?: { quotes?: QuoteAnalysis[] };
+      }> = Array.isArray(rawData) ? rawData : Array.isArray(rawData?.data) ? rawData.data : [];
 
-        // Transform backend data (snake_case) to frontend format (camelCase)
-        cloudTransformed = cloudHistory.map((item) => {
-          const analysisResult = item.analysis_result || {};
-          const quotes = analysisResult.quotes || [];
-          const bestQuote =
-            quotes.length > 0
-              ? quotes.reduce((prev, curr) => (prev.score > curr.score ? prev : curr))
-              : null;
+      // Transform backend data (snake_case) to frontend format (camelCase)
+      cloudTransformed = cloudHistory.map((item) => {
+        const analysisResult = item.analysis_result || {};
+        const quotes = analysisResult.quotes || [];
+        const bestQuote =
+          quotes.length > 0
+            ? quotes.reduce((prev, curr) => (prev.score > curr.score ? prev : curr))
+            : null;
 
-          return {
-            id: item.id,
-            userId: item.user_id,
-            clientId: item.client_id,
-            date: item.created_at
-              ? item.created_at.split('T')[0]!
-              : new Date().toISOString().split('T')[0]!,
-            clientName: item.client_name || 'Cliente Sin Nombre',
-            insurers: quotes.map((q) => q.insurerName || 'Desconocido'),
-            bestOption: bestQuote?.insurerName || 'N/A',
-            premiumValue: bestQuote?.priceAnnual || 0,
-            status:
-              ((item.metadata as Record<string, unknown> | undefined)?.status as QuoteStatus) ||
-              'SENT',
-            fullReport: analysisResult as ComparisonReport,
-          };
-        });
-      }
+        return {
+          id: item.id,
+          userId: item.user_id,
+          clientId: item.client_id,
+          date: item.created_at
+            ? item.created_at.split('T')[0]!
+            : new Date().toISOString().split('T')[0]!,
+          clientName: item.client_name || 'Cliente Sin Nombre',
+          insurers: quotes.map((q) => q.insurerName || 'Desconocido'),
+          bestOption: bestQuote?.insurerName || 'N/A',
+          premiumValue: bestQuote?.priceAnnual || 0,
+          status:
+            ((item.metadata as Record<string, unknown> | undefined)?.status as QuoteStatus) ||
+            'SENT',
+          fullReport: analysisResult as ComparisonReport,
+        };
+      });
     } catch (e) {
       console.warn('Backend history unreachable, falling back to local storage', e);
     }

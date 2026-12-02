@@ -56,9 +56,6 @@ export const organizationService = {
   getCurrentOrganization: async (): Promise<CurrentOrgResponse> => {
     try {
       const res = await apiClient.fetch('/api/organizations/current');
-      if (!res.ok) {
-        throw new Error('Failed to fetch current organization');
-      }
       return await res.json();
     } catch (err) {
       console.warn('Using fallback current organization', err);
@@ -97,20 +94,18 @@ export const organizationService = {
     try {
       // 2. Fallback to Express API
       const res = await apiClient.fetch('/api/organizations');
-      if (res.ok) {
-        const data = (await res.json()) as any[];
-        return data.map((org) => ({
-          id: org.id,
-          name: org.name,
-          nit: org.nit || undefined,
-          phone: org.phone || undefined,
-          contact_email: org.contact_email || undefined,
-          status: org.status || 'ACTIVE',
-          settings: org.settings,
-          logoUrl: org.settings?.logo_url || org.settings?.logoUrl || org.logo_url || undefined,
-          createdAt: org.created_at ? org.created_at.split('T')[0] : undefined,
-        }));
-      }
+      const data = (await res.json()) as any[];
+      return data.map((org) => ({
+        id: org.id,
+        name: org.name,
+        nit: org.nit || undefined,
+        phone: org.phone || undefined,
+        contact_email: org.contact_email || undefined,
+        status: org.status || 'ACTIVE',
+        settings: org.settings,
+        logoUrl: org.settings?.logo_url || org.settings?.logoUrl || org.logo_url || undefined,
+        createdAt: org.created_at ? org.created_at.split('T')[0] : undefined,
+      }));
     } catch (err) {
       console.warn('Failed to list organizations from API', err);
     }
@@ -145,21 +140,19 @@ export const organizationService = {
     try {
       // 2. Fallback to Express API
       const res = await apiClient.fetch('/api/organizations/directory');
-      if (res.ok) {
-        const data = (await res.json()) as DirectoryUserRpcRow[];
-        if (Array.isArray(data) && data.length > 0) {
-          return data.map((item) => ({
-            id: item.user_id || item.id || '',
-            name: item.name || item.email?.split('@')[0] || 'Usuario',
-            email: item.email || '',
-            role: (item.role as UserRole) || 'ally_technical',
-            allyId: item.org_id,
-            allyName: item.org_name || 'Correduría Aliada',
-            status: (item.status as 'ACTIVE' | 'INACTIVE') || 'ACTIVE',
-            createdAt:
-              (item.created_at ? item.created_at.split('T')[0] : undefined) || '2026-01-01',
-          }));
-        }
+      const data = (await res.json()) as DirectoryUserRpcRow[];
+      if (Array.isArray(data) && data.length > 0) {
+        return data.map((item) => ({
+          id: item.user_id || item.id || '',
+          name: item.name || item.email?.split('@')[0] || 'Usuario',
+          email: item.email || '',
+          role: (item.role as UserRole) || 'ally_technical',
+          allyId: item.org_id,
+          allyName: item.org_name || 'Correduría Aliada',
+          status: (item.status as 'ACTIVE' | 'INACTIVE') || 'ACTIVE',
+          createdAt:
+            (item.created_at ? item.created_at.split('T')[0] : undefined) || '2026-01-01',
+        }));
       }
     } catch (err) {
       console.warn('API directory failed', err);
@@ -182,10 +175,6 @@ export const organizationService = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
     });
-
-    if (!res.ok) {
-      throw new Error('Failed to create organization');
-    }
 
     const data = await res.json();
     return {
@@ -219,10 +208,6 @@ export const organizationService = {
       body: JSON.stringify(input),
     });
 
-    if (!res.ok) {
-      throw new Error('Failed to update organization');
-    }
-
     const data = await res.json();
     return {
       id: data.id,
@@ -251,11 +236,9 @@ export const organizationService = {
 
     try {
       const res = await apiClient.fetch(`/api/organizations/${orgId}/commercial-policies`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data.commercialPolicies) {
-          return getEffectiveCommercialPolicies(data.commercialPolicies);
-        }
+      const data = await res.json();
+      if (data.commercialPolicies) {
+        return getEffectiveCommercialPolicies(data.commercialPolicies);
       }
     } catch (err) {
       console.warn(`Failed to fetch commercial policies for org ${orgId}`, err);
@@ -277,11 +260,6 @@ export const organizationService = {
       body: JSON.stringify({ commercialPolicies: policies }),
     });
 
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.message || 'Error al actualizar políticas comerciales');
-    }
-
     const data = await res.json();
     return getEffectiveCommercialPolicies(data.commercialPolicies);
   },
@@ -290,11 +268,11 @@ export const organizationService = {
    * Delete an organization (Super Admin only).
    */
   deleteOrganization: async (id: string): Promise<boolean> => {
-    const res = await apiClient.fetch(`/api/organizations/${id}`, {
+    await apiClient.fetch(`/api/organizations/${id}`, {
       method: 'DELETE',
     });
 
-    return res.ok;
+    return true;
   },
 
   /**
@@ -316,11 +294,6 @@ export const organizationService = {
       body: JSON.stringify(input),
     });
 
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.message || 'Error al invitar usuario');
-    }
-
     return await res.json();
   },
 
@@ -330,9 +303,6 @@ export const organizationService = {
   listMembers: async (orgId: string): Promise<OrganizationMember[]> => {
     try {
       const res = await apiClient.fetch(`/api/organizations/${orgId}/members`);
-      if (!res.ok) {
-        return [];
-      }
       return await res.json();
     } catch (err) {
       console.warn(`Failed to list members for org ${orgId}`, err);
@@ -353,10 +323,6 @@ export const organizationService = {
       body: JSON.stringify(member),
     });
 
-    if (!res.ok) {
-      throw new Error('Failed to add organization member');
-    }
-
     return await res.json();
   },
 
@@ -364,11 +330,11 @@ export const organizationService = {
    * Remove a member from an organization.
    */
   removeMember: async (orgId: string, userId: string): Promise<boolean> => {
-    const res = await apiClient.fetch(`/api/organizations/${orgId}/members/${userId}`, {
+    await apiClient.fetch(`/api/organizations/${orgId}/members/${userId}`, {
       method: 'DELETE',
     });
 
-    return res.ok;
+    return true;
   },
 
   /**
@@ -401,11 +367,6 @@ export const organizationService = {
       body: JSON.stringify(updates),
     });
 
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.message || 'Error al actualizar usuario');
-    }
-
     return await res.json();
   },
 
@@ -422,11 +383,6 @@ export const organizationService = {
       body: JSON.stringify({ status }),
     });
 
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.message || 'Error al cambiar estado del usuario');
-    }
-
     return await res.json();
   },
 
@@ -434,14 +390,9 @@ export const organizationService = {
    * Delete or unbind user.
    */
   deleteUser: async (userId: string): Promise<boolean> => {
-    const res = await apiClient.fetch(`/api/organizations/users/${userId}`, {
+    await apiClient.fetch(`/api/organizations/users/${userId}`, {
       method: 'DELETE',
     });
-
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.message || 'Error al eliminar usuario');
-    }
 
     return true;
   },

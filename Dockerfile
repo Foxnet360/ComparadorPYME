@@ -2,9 +2,6 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-# Build toolchain only needed during native dependency compilation
-RUN apk add --no-cache python3 make g++ cairo-dev pango-dev pixman-dev
-
 COPY package*.json ./
 RUN npm ci
 
@@ -22,8 +19,8 @@ ENV VITE_SUPABASE_ANON_KEY=$VITE_SUPABASE_ANON_KEY
 ENV VITE_ENABLE_ADVANCED_ANALYSIS=$VITE_ENABLE_ADVANCED_ANALYSIS
 ENV VITE_ENABLE_MULTIMODAL_EXTRACTION=$VITE_ENABLE_MULTIMODAL_EXTRACTION
 
-# Build frontend + backend, then strip devDependencies before copying to runtime
-RUN npm run build && npm prune --omit=dev
+# Build frontend + backend, then strip devDependencies and frontend-only packages before copying to runtime
+RUN npm run build && npm prune --omit=dev && npm uninstall --no-save react react-dom react-markdown recharts lucide-react jspdf jspdf-autotable idb
 
 FROM node:20-alpine AS runtime
 

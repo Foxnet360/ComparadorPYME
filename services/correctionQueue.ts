@@ -134,16 +134,3 @@ export class CorrectionQueue {
     return { success, failed };
   }
 }
-
-/**
- * Hook para usar la cola de correcciones
- */
-export function useCorrectionQueue() {
-  return {
-    add: CorrectionQueue.add.bind(CorrectionQueue),
-    getPending: CorrectionQueue.getPending.bind(CorrectionQueue),
-    getCount: CorrectionQueue.getCount.bind(CorrectionQueue),
-    sync: CorrectionQueue.sync.bind(CorrectionQueue),
-    clear: CorrectionQueue.clear.bind(CorrectionQueue),
-  };
-}

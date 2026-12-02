@@ -10,8 +10,9 @@ vi.mock('jspdf', async (importOriginal) => {
   return {
     ...actual,
     default: class MockJsPDF extends jsPDF {
-      save(_filename?: string) {
-        return this;
+      constructor(...args: ConstructorParameters<typeof jsPDF>) {
+        super(...args);
+        this.save = (() => this) as typeof this.save;
       }
     },
   };

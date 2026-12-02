@@ -64,8 +64,7 @@ export default defineConfig(({ mode }) => {
             }
             if (
               id.includes('node_modules/lucide-react') ||
-              id.includes('node_modules/react-markdown') ||
-              id.includes('node_modules/marked')
+              id.includes('node_modules/react-markdown')
             ) {
               return 'vendor-utils';
             }

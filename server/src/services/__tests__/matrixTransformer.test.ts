@@ -4,7 +4,7 @@ import {
   parseNumericValue,
   isExcludedValue,
   formatMatrixValue,
-} from '../matrixTransformer';
+} from '../unifiedComparison/matrixTransformer';
 import { QuoteAnalysis } from '../../types';
 
 describe('matrixTransformer', () => {

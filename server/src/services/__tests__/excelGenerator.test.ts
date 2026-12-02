@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import * as ExcelJS from 'exceljs';
 import { generateExcelBuffer, formatRatioCell } from '../excelGenerator';
-import * as matrixTransformer from '../matrixTransformer';
+import * as matrixTransformer from '../unifiedComparison/matrixTransformer';
 import { QuoteAnalysis, MatrixRow } from '../../types';
 
 describe('excelGenerator', () => {

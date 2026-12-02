@@ -181,8 +181,4 @@ export function createExtractionMetricsEmitter(
   };
 }
 
-export function createEmptyExtractionMetrics(quoteId: string): ExtractionMetrics {
-  return createDefaultMetrics(quoteId);
-}
-
 export type { ExtractionResult, GroundingStatus, InsurerDetectionSource, MatchLayer };

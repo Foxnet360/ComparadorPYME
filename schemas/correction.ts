@@ -21,13 +21,3 @@ export const CorrectionSchema = z.object({
 });
 
 export type CorrectionInput = z.infer<typeof CorrectionSchema>;
-
-/**
- * Schema para respuesta del backend
- */
-export const CorrectionResponseSchema = z.object({
-  id: z.string(),
-  success: z.boolean(),
-});
-
-export type CorrectionResponse = z.infer<typeof CorrectionResponseSchema>;

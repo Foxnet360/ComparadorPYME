@@ -357,36 +357,6 @@ export const useAnalysis = (): AnalysisContextType => {
   return context;
 };
 
-// Hook for corrections
-export const useCorrections = () => {
-  const { state, dispatch } = useAnalysis();
-
-  const addCorrection = useCallback(
-    (correction: Correction) => {
-      dispatch({ type: 'ADD_CORRECTION', payload: correction });
-    },
-    [dispatch]
-  );
-
-  const updateCorrectionStatus = useCallback(
-    (id: string, status: 'pending' | 'success' | 'error') => {
-      dispatch({ type: 'UPDATE_CORRECTION_STATUS', payload: { id, status } });
-    },
-    [dispatch]
-  );
-
-  const getPendingCorrections = useCallback(() => {
-    return state.corrections.filter((c) => c.status === 'pending');
-  }, [state.corrections]);
-
-  return {
-    corrections: state.corrections,
-    addCorrection,
-    updateCorrectionStatus,
-    getPendingCorrections,
-  };
-};
-
 // Hook for cell notes
 export const useCellNotes = () => {
   const { state, dispatch } = useAnalysis();
@@ -445,37 +415,5 @@ export const usePdfViewer = () => {
     pdfViewer: state.pdfViewer,
     openPdfViewer,
     closePdfViewer,
-  };
-};
-
-// Hook for audit progress
-export const useAuditProgress = () => {
-  const { state, dispatch } = useAnalysis();
-
-  const updateProgress = useCallback(
-    (progress: Partial<AuditProgress>) => {
-      dispatch({ type: 'UPDATE_AUDIT_PROGRESS', payload: progress });
-    },
-    [dispatch]
-  );
-
-  const getProgressPercentage = useCallback(() => {
-    const {
-      totalDiscrepancies,
-      resolvedDiscrepancies,
-      totalInverseAlerts,
-      resolvedInverseAlerts,
-      totalLowConfidence,
-      resolvedLowConfidence,
-    } = state.auditProgress;
-    const total = totalDiscrepancies + totalInverseAlerts + totalLowConfidence;
-    const resolved = resolvedDiscrepancies + resolvedInverseAlerts + resolvedLowConfidence;
-    return total === 0 ? 100 : Math.round((resolved / total) * 100);
-  }, [state.auditProgress]);
-
-  return {
-    auditProgress: state.auditProgress,
-    updateProgress,
-    getProgressPercentage,
   };
 };

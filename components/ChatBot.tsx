@@ -89,31 +89,28 @@ const ChatBot: React.FC<ChatBotProps> = ({ reportContext, isOpen, onClose }) => 
       // ERR-4: no localStorage auth keys — the backend derives the user from
       // the Supabase session (or buckets anonymous traffic).
       const response = await apiClient.fetch(`/chat/threads/report/${reportId}`);
+      const data = await response.json();
+      setThreadId(data.threadId);
 
-      if (response.ok) {
-        const data = await response.json();
-        setThreadId(data.threadId);
-
-        // Load existing messages if any
-        if (data.messages && data.messages.length > 0) {
-          const loadedMessages: ChatMessage[] = data.messages.map(
-            (msg: {
-              role: string;
-              text: string;
-              createdAt: string;
-              citations?: unknown;
-              sourcesUsed?: Array<{ type?: string }>;
-            }) => ({
-              role: msg.role as 'user' | 'model',
-              text: msg.text,
-              timestamp: new Date(msg.createdAt),
-              citations: msg.citations as ChatMessage['citations'],
-              source: msg.sourcesUsed?.[0]?.type || 'direct',
-            })
-          );
-          setMessages(loadedMessages);
-          setShowSuggestions(false);
-        }
+      // Load existing messages if any
+      if (data.messages && data.messages.length > 0) {
+        const loadedMessages: ChatMessage[] = data.messages.map(
+          (msg: {
+            role: string;
+            text: string;
+            createdAt: string;
+            citations?: unknown;
+            sourcesUsed?: Array<{ type?: string }>;
+          }) => ({
+            role: msg.role as 'user' | 'model',
+            text: msg.text,
+            timestamp: new Date(msg.createdAt),
+            citations: msg.citations as ChatMessage['citations'],
+            source: msg.sourcesUsed?.[0]?.type || 'direct',
+          })
+        );
+        setMessages(loadedMessages);
+        setShowSuggestions(false);
       }
     } catch (error) {
       console.error('Failed to load thread:', error);
@@ -130,10 +127,8 @@ const ChatBot: React.FC<ChatBotProps> = ({ reportContext, isOpen, onClose }) => 
         body: JSON.stringify({ reportContext }),
       });
 
-      if (response.ok) {
-        const data = await response.json();
-        setSuggestions(data.suggestions || []);
-      }
+      const data = await response.json();
+      setSuggestions(data.suggestions || []);
     } catch (error) {
       console.error('Failed to load suggestions:', error);
     }

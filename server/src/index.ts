@@ -44,7 +44,6 @@ if (activeKey && viteKey && activeKey !== viteKey) {
 
 // Import controllers after dotenv is loaded (they depend on env vars)
 import { analysisController } from './controllers/analysisController';
-import { compareExtraction } from './controllers/compareController';
 import { assertProductionJwtSecret } from './middleware/auth';
 import { authGate } from './middleware/authGate';
 import { globalRateLimiter, analyzeRateLimiter, chatRateLimiter } from './middleware/rateLimiter';
@@ -201,7 +200,6 @@ function registerCoreApiRoutes(prefix: '/api' | '/api/v1'): void {
         openapiYaml: `${prefix}/openapi.yaml`,
         features: `${prefix}/features`,
         analyze: `${prefix}/analyze`,
-        compareExtraction: `${prefix}/compare-extraction (V1 vs V2)`,
         history: `${prefix}/history`,
         documents: `${prefix}/documents`,
         search: `${prefix}/search`,
@@ -234,14 +232,6 @@ function registerCoreApiRoutes(prefix: '/api' | '/api/v1'): void {
     }
     res.type('application/yaml; charset=utf-8').send(yaml);
   });
-
-  // Compare V1 vs V2 endpoint
-  app.post(
-    `${prefix}/compare-extraction`,
-    analyzeRateLimiter,
-    upload.array('quotes', 10),
-    compareExtraction
-  );
 
   // Analysis routes
   app.post(
@@ -369,7 +359,6 @@ if (process.env.NODE_ENV === 'production') {
         'GET /health',
         'POST /api/analyze',
         'POST /api/analyze-rag',
-        'POST /api/compare-extraction (V1 vs V2)',
         'GET /api/history',
         'GET /api/documents',
         'POST /api/documents',
