@@ -128,12 +128,12 @@ export const PromoteQuoteModal: React.FC<PromoteQuoteModalProps> = ({
     setErrorMessage(null);
 
     if (!policyNumber.trim()) {
-      setErrorMessage('Por favor ingresá el número de póliza.');
+      setErrorMessage('Por favor ingrese el número de póliza.');
       return;
     }
 
     if (!startDate || !endDate) {
-      setErrorMessage('Por favor seleccioná las fechas de vigencia.');
+      setErrorMessage('Por favor seleccione las fechas de vigencia.');
       return;
     }
 
@@ -145,7 +145,7 @@ export const PromoteQuoteModal: React.FC<PromoteQuoteModalProps> = ({
       // Create new client if toggled
       if (isCreatingNewClient) {
         if (!newClientName.trim()) {
-          setErrorMessage('Por favor ingresá el nombre del cliente.');
+          setErrorMessage('Por favor ingrese el nombre del cliente.');
           setSubmitting(false);
           return;
         }
@@ -161,7 +161,7 @@ export const PromoteQuoteModal: React.FC<PromoteQuoteModalProps> = ({
       }
 
       if (!finalClientId) {
-        setErrorMessage('Debes seleccionar o crear un cliente válido.');
+        setErrorMessage('Debe seleccionar o crear un cliente válido.');
         setSubmitting(false);
         return;
       }
@@ -225,7 +225,7 @@ export const PromoteQuoteModal: React.FC<PromoteQuoteModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 transition-opacity duration-200"
       role="dialog"
       aria-modal="true"
       aria-labelledby="promote-modal-title"
@@ -242,7 +242,7 @@ export const PromoteQuoteModal: React.FC<PromoteQuoteModalProps> = ({
                 Promocionar Cotización a Póliza Activa
               </h2>
               <p className="text-xs text-indigo-200">
-                Registra la emisión oficial en el módulo de Portafolio y Renovaciones de Cartera
+                Registre la emisión oficial en el módulo de Portafolio y Renovaciones de Cartera
               </p>
             </div>
           </div>
@@ -281,7 +281,7 @@ export const PromoteQuoteModal: React.FC<PromoteQuoteModalProps> = ({
 
           {/* Success Screen */}
           {createdPolicy ? (
-            <div className="space-y-6 py-4 text-center animate-in zoom-in-95 duration-200">
+            <div className="space-y-6 py-4 text-center transition-all duration-200">
               <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-inner">
                 <Sparkles className="w-8 h-8" />
               </div>
@@ -337,7 +337,7 @@ export const PromoteQuoteModal: React.FC<PromoteQuoteModalProps> = ({
           ) : (
             <form onSubmit={handleSubmit} className="space-y-5">
               {errorMessage && (
-                <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2.5 text-rose-700 text-xs animate-in fade-in duration-200">
+                <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2.5 text-rose-700 text-xs transition-opacity duration-200">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{errorMessage}</span>
                 </div>

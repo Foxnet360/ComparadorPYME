@@ -4,6 +4,7 @@
  */
 
 import { getUnifiedEngineMetrics } from '../../repositories/analysisRepository';
+import logger from '../../config/logger';
 
 export interface AlertConfig {
   fallbackRateThreshold: number; // Default: 5%
@@ -139,10 +140,7 @@ class AlertingService {
 
       return alerts;
     } catch (error) {
-      console.error(
-        '❌ [Alerting] Failed to check metrics:',
-        error instanceof Error ? error.message : String(error)
-      );
+      logger.error({ err: error }, '[Alerting] Failed to check metrics');
       return [];
     }
   }
@@ -171,16 +169,20 @@ class AlertingService {
   }
 
   /**
-   * Log alert to console and potentially send to external systems
+   * Log alert to structured logger and potentially send to external systems
    */
   private logAlert(alert: Alert): void {
-    const icon = alert.severity === 'critical' ? '🔴' : alert.severity === 'warning' ? '🟡' : '🟢';
-
-    console.log(`${icon} [ALERT] ${alert.type.toUpperCase()}`);
-    console.log(`   Message: ${alert.message}`);
-    console.log(`   Severity: ${alert.severity}`);
-    console.log(`   Details:`, JSON.stringify(alert.details, null, 2));
-    console.log(`   Time: ${alert.timestamp}`);
+    const logMethod =
+      alert.severity === 'critical' ? logger.error.bind(logger) : logger.warn.bind(logger);
+    logMethod(
+      {
+        alertType: alert.type,
+        severity: alert.severity,
+        details: alert.details,
+        timestamp: alert.timestamp,
+      },
+      `[ALERT] ${alert.type.toUpperCase()}: ${alert.message}`
+    );
 
     // FOLLOW-UP(tech-debt-remediation/DEV-4): external alerting (email, Slack,
     // PagerDuty, monitoring system) is intentionally out of scope for this
@@ -202,7 +204,7 @@ class AlertingService {
 
     if (alert) {
       alert.acknowledged = true;
-      console.log(`✅ [Alerting] Alert ${alertId} acknowledged`);
+      logger.info({ alertId }, '[Alerting] Alert acknowledged');
       return true;
     }
 
@@ -224,8 +226,9 @@ class AlertingService {
    * Start periodic monitoring
    */
   startMonitoring(): void {
-    console.log(
-      `🚨 [Alerting] Starting monitoring (interval: ${this.config.checkIntervalMinutes} minutes)`
+    logger.info(
+      { checkIntervalMinutes: this.config.checkIntervalMinutes },
+      '[Alerting] Starting monitoring'
     );
 
     // Initial check
@@ -245,7 +248,7 @@ class AlertingService {
    */
   updateConfig(config: Partial<AlertConfig>): void {
     this.config = { ...this.config, ...config };
-    console.log(`📝 [Alerting] Configuration updated:`, this.config);
+    logger.info({ config: this.config }, '[Alerting] Configuration updated');
   }
 
   /**

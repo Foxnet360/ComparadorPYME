@@ -10,7 +10,33 @@ import { usePortfolio } from '../contexts/PortfolioContext';
 import { useAuth } from '../contexts/AuthContext';
 import { ConfirmModal } from '../components/common/ConfirmModal';
 import { CampaignWindowConfig } from '../components/CampaignWindowConfig';
-import type { PortfolioClient, PortfolioRenewal, UserProfile } from '../types';
+import type { PortfolioClient, PortfolioRenewal, RenewalState, UserProfile } from '../types';
+
+const RENEWAL_STATE_LABELS: Record<RenewalState, string> = {
+  detected: 'Detectada',
+  notified: 'Notificada',
+  in_review: 'En revisión',
+  quoted: 'Cotizada',
+  closed: 'Cerrada',
+};
+
+const RAMO_LABELS: Record<string, string> = {
+  pyme: 'PYME / Multirriesgo',
+  autos: 'Autos',
+  copropiedades: 'Copropiedades',
+  vida_grupo: 'Vida Grupo',
+  salud: 'Salud',
+  cumplimiento: 'Cumplimiento',
+  transporte: 'Transporte',
+  hogar: 'Hogar',
+  equipo_maquinaria: 'Equipo y Maquinaria',
+  casco_embarcacion: 'Casco y Embarcación',
+};
+
+function formatRamoLabel(ramo: string): string {
+  const normalized = ramo.trim().toLowerCase();
+  return RAMO_LABELS[normalized] ?? ramo;
+}
 
 interface PortfolioProps {
   onOpenRenewal?: (renewalId: string) => void;
@@ -29,7 +55,7 @@ function useOptionalUserRole(explicitRole?: UserProfile['role']): UserProfile['r
 
 const Portfolio: React.FC<PortfolioProps> = ({ onOpenRenewal, currentUserRole }) => {
   const userRole = useOptionalUserRole(currentUserRole);
-  const isAdmin = userRole === 'super_admin' || userRole === 'ally_admin';
+  const isAdmin = userRole === 'super_admin' || userRole === 'ally_admin' || userRole === 'ADMIN';
   const [showCampaignConfig, setShowCampaignConfig] = useState(false);
 
   const {
@@ -180,7 +206,7 @@ const Portfolio: React.FC<PortfolioProps> = ({ onOpenRenewal, currentUserRole })
         </button>
       </form>
 
-      {clients.length === 0 && <p>Sin clientes todavía. Crea el primero para empezar.</p>}
+      {clients.length === 0 && <p>Sin clientes todavía. Cree el primero para empezar.</p>}
 
       {clients.map((client) => {
         const clientPolicies = policies.filter((p) => p.client_id === client.id);
@@ -209,7 +235,7 @@ const Portfolio: React.FC<PortfolioProps> = ({ onOpenRenewal, currentUserRole })
                   return (
                     <li key={policy.id} className="py-2 flex flex-wrap items-center gap-3">
                       <span className="font-medium text-slate-700">{policy.insurer}</span>
-                      <span className="text-sm text-slate-500">{policy.ramo}</span>
+                      <span className="text-sm text-slate-500">{formatRamoLabel(policy.ramo)}</span>
                       {policy.policy_number && (
                         <span className="text-sm text-slate-500">#{policy.policy_number}</span>
                       )}
@@ -219,7 +245,7 @@ const Portfolio: React.FC<PortfolioProps> = ({ onOpenRenewal, currentUserRole })
                       {renewal && (
                         <>
                           <span className="text-xs bg-amber-100 text-amber-800 rounded px-2 py-1">
-                            {renewal.state}
+                            {RENEWAL_STATE_LABELS[renewal.state] ?? renewal.state}
                           </span>
                           {onOpenRenewal && (
                             <button

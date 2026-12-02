@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CumplimientoCaseList } from './CumplimientoCaseList';
 import { CumplimientoCaseDetail } from './CumplimientoCaseDetail';
+import { useOptionalShowToast } from './cumplimientoLabels';
 import {
   createCumplimientoModification,
   deleteCumplimientoCase,
@@ -27,6 +28,7 @@ export const CumplimientoWorkspace: React.FC = () => {
   const [validating, setValidating] = useState(false);
   const [creatingMod, setCreatingMod] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const showToast = useOptionalShowToast();
 
   const loadCases = useCallback(async () => {
     setLoading(true);
@@ -49,15 +51,20 @@ export const CumplimientoWorkspace: React.FC = () => {
     files: File[];
     caseType: CumplimientoCaseType;
     isNewClient: boolean;
-  }) => {
+  }): Promise<boolean> => {
     setExtracting(true);
     setErrorMsg(null);
     try {
       const created = await extractCumplimientoPrepolicy(params);
       setCases((prev) => [created, ...prev]);
       setActiveCase(created);
+      showToast?.('Pre-póliza extraída y caso guardado.', 'success');
+      return true;
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Error extrayendo Pre-póliza');
+      const message = err instanceof Error ? err.message : 'Error extrayendo Pre-póliza';
+      setErrorMsg(message);
+      showToast?.(message, 'error');
+      return false;
     } finally {
       setExtracting(false);
     }
@@ -68,16 +75,21 @@ export const CumplimientoWorkspace: React.FC = () => {
     status?: CumplimientoCaseStatus;
     prepolicyData?: CumplimientoPrepolicyData;
     checklistData?: CumplimientoChecklistItem[];
-  }) => {
-    if (!activeCase) return;
+  }): Promise<boolean> => {
+    if (!activeCase) return false;
     setSaving(true);
     setErrorMsg(null);
     try {
       const updated = await updateCumplimientoCase(activeCase.id, patch);
       setActiveCase(updated);
       setCases((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+      showToast?.('Cambios guardados correctamente.', 'success');
+      return true;
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Error guardando el caso');
+      const message = err instanceof Error ? err.message : 'Error guardando el caso';
+      setErrorMsg(message);
+      showToast?.(message, 'error');
+      return false;
     } finally {
       setSaving(false);
     }
@@ -87,8 +99,8 @@ export const CumplimientoWorkspace: React.FC = () => {
     files: File[];
     validationTarget: CumplimientoValidationTarget;
     clauseIds: string[];
-  }) => {
-    if (!activeCase) return;
+  }): Promise<boolean> => {
+    if (!activeCase) return false;
     setValidating(true);
     setErrorMsg(null);
     try {
@@ -100,8 +112,13 @@ export const CumplimientoWorkspace: React.FC = () => {
       });
       setActiveCase(updated);
       setCases((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+      showToast?.('Auditoría completada correctamente.', 'success');
+      return true;
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Error validando cotización/borrador');
+      const message = err instanceof Error ? err.message : 'Error validando cotización/borrador';
+      setErrorMsg(message);
+      showToast?.(message, 'error');
+      return false;
     } finally {
       setValidating(false);
     }
@@ -118,21 +135,29 @@ export const CumplimientoWorkspace: React.FC = () => {
       });
       setCases((prev) => [child, ...prev]);
       setActiveCase(child);
+      showToast?.('Otrosí creado correctamente.', 'success');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Error creando Otrosí');
+      const message = err instanceof Error ? err.message : 'Error creando Otrosí';
+      setErrorMsg(message);
+      showToast?.(message, 'error');
     } finally {
       setCreatingMod(false);
     }
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async (id: string): Promise<boolean> => {
     setErrorMsg(null);
     try {
       await deleteCumplimientoCase(id);
       setCases((prev) => prev.filter((c) => c.id !== id));
       if (activeCase?.id === id) setActiveCase(null);
+      showToast?.('Caso eliminado correctamente.', 'info');
+      return true;
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Error eliminando caso');
+      const message = err instanceof Error ? err.message : 'Error eliminando caso';
+      setErrorMsg(message);
+      showToast?.(message, 'error');
+      return false;
     }
   };
 

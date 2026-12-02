@@ -4,6 +4,7 @@
  */
 
 import { supabase, handleDbError } from './baseRepository';
+import logger from '../config/logger';
 import { QuoteAnalysis } from '../types';
 
 export interface AnalysisHistoryRecord {
@@ -59,8 +60,9 @@ export async function saveAnalysisHistory(data: Record<string, unknown>): Promis
     .single();
 
   if (error) {
-    console.warn(
-      `⚠️ [AnalysisRepository] Insert failed (${error.code || 'schema_error'}: ${error.message}). Retrying with resilient schema...`
+    logger.warn(
+      { code: error.code || 'schema_error', err: error },
+      '[AnalysisRepository] Insert failed, retrying with resilient schema'
     );
 
     const resilientPayload = {
@@ -94,7 +96,7 @@ export async function saveAnalysisHistory(data: Record<string, unknown>): Promis
   }
 
   if (error) {
-    console.error('❌ [AnalysisRepository] Failed to save analysis:', error);
+    logger.error({ err: error }, '[AnalysisRepository] Failed to save analysis');
     return null;
   }
 
@@ -108,7 +110,7 @@ export async function saveAnalysisHistory(data: Record<string, unknown>): Promis
           analyticsAggregationService
             .ingestAnalysisToDaas({ id: savedId, ...payload })
             .catch((err) => {
-              console.warn('[AnalysisRepository] Background DaaS ingestion failed:', err);
+              logger.warn({ err }, '[AnalysisRepository] Background DaaS ingestion failed');
             });
         })
         .catch(() => {});
@@ -155,9 +157,10 @@ export async function getAnalysisHistoryByUser(
     countQuery = (
       countQuery as unknown as { eq: (col: string, val: string) => typeof countQuery }
     ).eq('client_id', clientId);
-    dataQuery = (
-      dataQuery as unknown as { eq: (col: string, val: string) => typeof dataQuery }
-    ).eq('client_id', clientId);
+    dataQuery = (dataQuery as unknown as { eq: (col: string, val: string) => typeof dataQuery }).eq(
+      'client_id',
+      clientId
+    );
   }
 
   const { count, error: countError } = await countQuery;
@@ -241,7 +244,7 @@ export async function updateAnalysisHistory(
     .eq('id', id);
 
   if (error) {
-    console.error('❌ [AnalysisRepository] Failed to update analysis:', error);
+    logger.error({ err: error, analysisId: id }, '[AnalysisRepository] Failed to update analysis');
     return false;
   }
 

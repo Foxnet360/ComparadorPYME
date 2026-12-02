@@ -43,7 +43,7 @@ export const InsurerLogo: React.FC<InsurerLogoProps> = ({
       title={`${brand.name} (${brand.officialName || brand.name}) — ${brand.marketPosition}`}
     >
       <div
-        className={`relative flex items-center justify-center shrink-0 rounded-xl overflow-hidden shadow-xs border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 ${cfg.box} transition-transform hover:scale-105`}
+        className={`relative flex items-center justify-center shrink-0 rounded-xl overflow-hidden shadow-sm border border-slate-200 bg-white ${cfg.box} transition-transform hover:scale-105`}
         style={{
           borderLeftColor: brand.primaryColor || '#0284C7',
           borderLeftWidth: '3px',
@@ -69,15 +69,15 @@ export const InsurerLogo: React.FC<InsurerLogoProps> = ({
       {showName && (
         <div className="flex flex-col min-w-0">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className={`text-slate-800 dark:text-slate-100 truncate ${cfg.text}`}>
+            <span className={`text-slate-800 truncate ${cfg.text}`}>
               {brand.shortName || brand.name}
             </span>
             {showRpaBadge && (brand.rpaEnabled || brand.apiEnabled) && (
               <span
                 className={`inline-flex items-center px-1.5 py-0.5 rounded-full font-medium ${
                   brand.rpaEnabled
-                    ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300'
-                    : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                    ? 'bg-purple-100 text-purple-700'
+                    : 'bg-emerald-100 text-emerald-700'
                 } ${cfg.pillText}`}
                 title={brand.integrationInfo}
               >
@@ -86,7 +86,7 @@ export const InsurerLogo: React.FC<InsurerLogoProps> = ({
             )}
           </div>
           {showBadge && brand.marketPosition && (
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[200px]">
+            <span className="text-[11px] text-slate-500 truncate max-w-[200px]">
               {brand.marketPosition}
             </span>
           )}

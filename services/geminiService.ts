@@ -141,7 +141,9 @@ function streamAsyncAnalysisJob(
       } else if (snapshot.stage === 'cancelled') {
         settled = true;
         cleanup();
-        reject(new AnalysisCancelledError(snapshot.message || 'Análisis cancelado por el usuario.'));
+        reject(
+          new AnalysisCancelledError(snapshot.message || 'Análisis cancelado por el usuario.')
+        );
       } else if (snapshot.stage === 'failed') {
         settled = true;
         cleanup();

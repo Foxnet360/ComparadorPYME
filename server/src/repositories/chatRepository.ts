@@ -4,6 +4,7 @@
  */
 
 import { supabase } from '../config/database';
+import logger from '../config/logger';
 
 interface ReportContextQuoteAlert {
   level: string;
@@ -90,7 +91,7 @@ export const chatRepository = {
       .single();
 
     if (error) {
-      console.error('❌ [chatRepository] Error creating thread:', error);
+      logger.error({ err: error }, '[chatRepository] Error creating thread');
       throw error;
     }
 
@@ -116,7 +117,7 @@ export const chatRepository = {
       .limit(1);
 
     if (findError) {
-      console.error('❌ [chatRepository] Error finding thread:', findError);
+      logger.error({ err: findError }, '[chatRepository] Error finding thread');
       throw findError;
     }
 
@@ -140,7 +141,7 @@ export const chatRepository = {
 
     if (error) {
       if (error.code === 'PGRST116') return null;
-      console.error('❌ [chatRepository] Error getting thread by id:', error);
+      logger.error({ err: error, threadId }, '[chatRepository] Error getting thread by id');
       throw error;
     }
 
@@ -163,7 +164,7 @@ export const chatRepository = {
 
     if (error) {
       if (error.code === 'PGRST116') return null; // No rows returned
-      console.error('❌ [chatRepository] Error getting thread:', error);
+      logger.error({ err: error, reportId }, '[chatRepository] Error getting thread');
       throw error;
     }
 
@@ -202,12 +203,15 @@ export const chatRepository = {
         .from('chat_messages' as never)
         .insert(legacyPayload as never);
       if (!retryError) return;
-      console.error('❌ [chatRepository] Error saving message (legacy fallback):', retryError);
+      logger.error(
+        { err: retryError, threadId },
+        '[chatRepository] Error saving message (legacy fallback)'
+      );
       throw retryError;
     }
 
     if (error) {
-      console.error('❌ [chatRepository] Error saving message:', error);
+      logger.error({ err: error, threadId }, '[chatRepository] Error saving message');
       throw error;
     }
   },
@@ -224,7 +228,7 @@ export const chatRepository = {
       .limit(limit);
 
     if (error) {
-      console.error('❌ [chatRepository] Error getting history:', error);
+      logger.error({ err: error, threadId }, '[chatRepository] Error getting history');
       throw error;
     }
 
@@ -242,7 +246,7 @@ export const chatRepository = {
       .eq('id', threadId);
 
     if (error) {
-      console.error('❌ [chatRepository] Error archiving thread:', error);
+      logger.error({ err: error, threadId }, '[chatRepository] Error archiving thread');
       throw error;
     }
   },
@@ -259,7 +263,7 @@ export const chatRepository = {
       .order('updated_at', { ascending: false });
 
     if (error) {
-      console.error('❌ [chatRepository] Error listing threads:', error);
+      logger.error({ err: error }, '[chatRepository] Error listing threads');
       throw error;
     }
 

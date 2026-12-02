@@ -143,7 +143,7 @@ describe('RenewalDetail page (R3.1/R3.2)', () => {
 
     expect(await screen.findByText('Cerrada')).toBeTruthy();
     expect(screen.getByText('Renovada con competidor')).toBeTruthy();
-    expect(screen.getByText(/2400000/)).toBeTruthy();
+    expect(screen.getByText(/\$2\.400\.000/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /avanzar/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /cerrar renovación/i })).toBeNull();
   });

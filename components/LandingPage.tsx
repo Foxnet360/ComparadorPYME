@@ -1,39 +1,37 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Shield,
   ShieldCheck,
   Zap,
-  FileText,
   CheckCircle,
-  BarChart3,
   ArrowRight,
   Star,
   Menu,
   X,
   Lock,
-  TrendingUp,
   AlertTriangle,
   Mail,
   Phone,
   MapPin,
   Globe,
   MessageCircle,
-  Building2,
-  Car,
-  Building,
   Users,
-  Stethoscope,
-  Scale,
-  Truck,
   BookOpen,
   Sparkles,
-  FileCheck,
   Award,
-  Briefcase,
   Check,
   FolderKanban,
 } from 'lucide-react';
 import { LegalModal } from './legal/LegalModal';
+import {
+  CAPABILITIES,
+  CSA_BENEFITS,
+  DOMAINS_INFO,
+  FOOTER_CAPABILITIES,
+  FOOTER_DOMAINS,
+  HOW_IT_WORKS_STEPS,
+  TESTIMONIALS,
+  TRADITIONAL_PAINS,
+} from './landing/landingData';
 
 interface LandingPageProps {
   onLoginClick: () => void;
@@ -78,169 +76,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       setMobileMenuOpen(false);
     }
   };
-
-  const domainsInfo = [
-    {
-      id: 'copropiedades',
-      title: 'Copropiedades',
-      subtitle: 'Edificios, Conjuntos & Ley 675',
-      norm: 'Ley 675 de 2001 (Art. 15) & Ley 1796',
-      icon: Building,
-      badgeColor: 'bg-amber-100 text-amber-800 border-amber-200',
-      desc: 'Auditoría integral para asambleas y administradores: amparos obligatorios de bienes comunes, reconstrucción a nuevo y RCE de copropiedad.',
-      highlights: [
-        'Verificación de amparo obligatorio de áreas comunes',
-        'Cálculo de valores asegurados vs. coeficiente de copropiedad',
-        'Validación de cláusulas de reconstrucción y terremoto',
-      ],
-      sampleCoverage: 'Bienes Comunes y Privados al 100%',
-      sampleDeductible: 'Terremoto 2% Valor Asegurado, Mín. 10 SMMLV',
-    },
-    {
-      id: 'cumplimiento',
-      title: 'Cumplimiento & Seriedad',
-      subtitle: 'Garantías Estatales & Privadas',
-      norm: 'Ley 80 de 1993 / Decreto 1082 de 2015',
-      icon: Scale,
-      badgeColor: 'bg-blue-100 text-blue-800 border-blue-200',
-      desc: 'Blindaje jurídico en licitaciones públicas y privadas: buen manejo de anticipo, cumplimiento, salarios y estabilidad de obra.',
-      highlights: [
-        'Checklist automático para pliegos de contratación estatal (SECOP)',
-        'Análisis de suficiencia de vigencias y porcentajes de garantía',
-        'Detección de exclusiones absolutas en cláusulas particulares',
-      ],
-      sampleCoverage: 'Buen Manejo del Anticipo (100%)',
-      sampleDeductible: 'Sin deducible contractual',
-    },
-    {
-      id: 'pyme',
-      title: 'Pyme & Comercial',
-      subtitle: 'Multirriesgo Empresarial',
-      norm: 'Código de Comercio - Libro IV / Estatuto Orgánico',
-      icon: Building2,
-      badgeColor: 'bg-purple-100 text-purple-800 border-purple-200',
-      desc: 'Homologación canónica de 14 categorías comerciales (incendio, lucro cesante, sustracción, RCE y equipo electrónico) en una sola matriz.',
-      highlights: [
-        'Matriz canónica homologada entre cotizaciones dispares',
-        'Detección de coberturas fantasma (sin clausulado vigente)',
-        'Evaluación de sublímites ocultos y garantías exigidas',
-      ],
-      sampleCoverage: 'Lucro Cesante Forma Inglesa (12 meses)',
-      sampleDeductible: '10% de la Pérdida, Mín. 3 SMMLV',
-    },
-    {
-      id: 'salud',
-      title: 'Salud & Prepagada',
-      subtitle: 'Planes Voluntarios & Colectivos',
-      norm: 'Resolución 244 de 2019 / Decreto 780',
-      icon: Stethoscope,
-      badgeColor: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-      desc: 'Comparativa de beneficios en salud, preexistencias, periodos de carencia, topes ambulatorios y cuadro médico hospitalario.',
-      highlights: [
-        'Matriz de preexistencias declaradas y tiempos de espera',
-        'Comparativa transparente de copagos y bonos de atención',
-        'Verificación de cobertura internacional y repatriación',
-      ],
-      sampleCoverage: 'Hospitalización y Cirugía Ilimitada',
-      sampleDeductible: 'Copago fijo por consulta médica',
-    },
-    {
-      id: 'transporte',
-      title: 'Transporte de Carga',
-      subtitle: 'Terrestre, Marítimo & Aéreo',
-      norm: 'Incoterms 2020 / Institute Cargo Clauses',
-      icon: Truck,
-      badgeColor: 'bg-orange-100 text-orange-800 border-orange-200',
-      desc: 'Evaluación de trayectos, cláusulas inglesas ICC (A, B, C), concordancia con Incoterms y trasbordos multimodales.',
-      highlights: [
-        'Validación de concordancia con Incoterm contractual (CIF, CIP, FOB)',
-        'Alertas por falta de entrega y avería gruesa',
-        'Deducibles de piratería terrestre y robo de mercancía',
-      ],
-      sampleCoverage: 'Todo Riesgo ICC (A) Internacional',
-      sampleDeductible: '15% del Embarque en Hurto Calificado',
-    },
-    {
-      id: 'autos',
-      title: 'Autos & Flotas',
-      subtitle: 'Vehículos Comerciales & Particulares',
-      norm: 'Circular Básica Jurídica Superfinanciera',
-      icon: Car,
-      badgeColor: 'bg-rose-100 text-rose-800 border-rose-200',
-      desc: 'Comparación masiva de flotas y vehículos individuales: RCE extracontractual, pérdida total/parcial, amparo patrimonial y asistencias.',
-      highlights: [
-        'Comparativa visual de deducibles en salarios mínimos y porcentajes',
-        'Análisis de coberturas de asistencia jurídica y grúa nacional',
-        'Evaluación de amparo patrimonial sin deducible',
-      ],
-      sampleCoverage: 'RCE Daños y Lesiones hasta $4.000 Millones',
-      sampleDeductible: 'Pérdida Parcial Daños: 10%, Mín. 1 SMMLV',
-    },
-    {
-      id: 'vida',
-      title: 'Vida Grupo & Personas',
-      subtitle: 'Pólizas Colectivas & Beneficios',
-      norm: 'Estatuto Orgánico del Sistema Financiero',
-      icon: Users,
-      badgeColor: 'bg-indigo-100 text-indigo-800 border-indigo-200',
-      desc: 'Protección colectiva para empresas: muerte por cualquier causa, invalidez, desmembración y anticipo de enfermedades graves.',
-      highlights: [
-        'Verificación de amparos adicionales (gastos de sepelio, canasta familiar)',
-        'Análisis de valores asegurados por categorías de empleados',
-        'Cálculo de prima promedio mensual y anual por asegurado',
-      ],
-      sampleCoverage: 'Vida Básica + ITP (Invalidez Total y Permanente)',
-      sampleDeductible: 'Sin deducible',
-    },
-    {
-      id: 'hogar',
-      title: 'Hogar & Habitacional',
-      subtitle: 'Vivienda, Contenidos & RCE',
-      norm: 'Circular Básica Jurídica / Ley 1796',
-      icon: Shield,
-      badgeColor: 'bg-teal-100 text-teal-800 border-teal-200',
-      desc: 'Auditoría para créditos hipotecarios y pólizas familiares: estructura vs. contenidos, hidrometeorológicos y RCE predios.',
-      highlights: [
-        'Separación clara de valor asegurable en estructura vs contenidos',
-        'Amparo de eventos de la naturaleza (terremoto, inundación)',
-        'Límites de responsabilidad civil por daños a vecinos',
-      ],
-      sampleCoverage: 'Estructura a Valor de Reconstrucción',
-      sampleDeductible: 'Terremoto 2% Valor Asegurado',
-    },
-    {
-      id: 'equipo_maquinaria',
-      title: 'Maquinaria & Equipos',
-      subtitle: 'Línea Amarilla, Industrial & Agrícola',
-      norm: 'Código de Comercio (Art. 1083)',
-      icon: Briefcase,
-      badgeColor: 'bg-yellow-100 text-yellow-800 border-yellow-200',
-      desc: 'Protección para maquinaria en operación, tránsito y permanencia: rotura de maquinaria, vuelco, incendio y robo en faena.',
-      highlights: [
-        'Exigencias de mantenimiento preventivo y horómetro en contrato',
-        'Cobertura de derrumbe, inundación y rescate de equipo',
-        'Deducibles aplicados sobre valor de reposición a nuevo',
-      ],
-      sampleCoverage: 'Rotura de Maquinaria + Tránsito Nacional',
-      sampleDeductible: '10% de la Pérdida, Mín. 5 SMMLV',
-    },
-    {
-      id: 'casco_embarcacion',
-      title: 'Cascos & Embarcaciones',
-      subtitle: 'Fluvial, Marítimo & Portuario',
-      norm: 'Código de Comercio Marítimo / Regulación DIMAR',
-      icon: Globe,
-      badgeColor: 'bg-cyan-100 text-cyan-800 border-cyan-200',
-      desc: 'Auditoría de pólizas náuticas, remolcadores, lanchas y barcazas: avería gruesa, salvamento, P&I y zonas autorizadas.',
-      highlights: [
-        'Delimitación de zonas de navegación autorizadas por DIMAR',
-        'Avería gruesa, gastos de salvamento y remolque',
-        'Protección e Indemnización (P&I) para tripulación',
-      ],
-      sampleCoverage: 'Casco y Máquinas Institute Time Clauses (Hulls)',
-      sampleDeductible: 'Franquicia deducible por evento',
-    },
-  ];
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900 overflow-x-hidden selection:bg-indigo-500 selection:text-white">
@@ -750,7 +585,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
           {/* Domain Tabs Navigation */}
           <div className="flex flex-wrap justify-center gap-2.5 mb-10">
-            {domainsInfo.map((domain) => {
+            {DOMAINS_INFO.map((domain) => {
               const Icon = domain.icon;
               const isActive = activeDomainTab === domain.id;
               return (
@@ -771,90 +606,88 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           {/* Active Domain Detail Card */}
-          {domainsInfo
-            .filter((d) => d.id === activeDomainTab)
-            .map((domain) => {
-              const Icon = domain.icon;
-              return (
-                <div
-                  key={domain.id}
-                  className="bg-slate-50 border border-slate-200 rounded-3xl p-8 lg:p-10 max-w-5xl mx-auto shadow-sm grid md:grid-cols-12 gap-8 items-center"
-                >
-                  <div className="md:col-span-8">
-                    <div className="flex items-center gap-2 mb-3">
-                      <span
-                        className={`px-2.5 py-1 rounded-md text-xs font-bold border ${domain.badgeColor}`}
-                      >
-                        {domain.norm}
-                      </span>
-                    </div>
-
-                    <h3 className="text-2xl sm:text-3xl font-black text-slate-900 mb-2 flex items-center gap-2.5">
-                      <Icon className="w-7 h-7 text-indigo-600" />
-                      <span>{domain.title}</span>
-                      <span className="text-sm font-semibold text-slate-500">
-                        ({domain.subtitle})
-                      </span>
-                    </h3>
-
-                    <p className="text-slate-600 text-sm sm:text-base leading-relaxed mb-6">
-                      {domain.desc}
-                    </p>
-
-                    <div className="space-y-2.5 mb-6">
-                      {domain.highlights.map((h, idx) => (
-                        <div
-                          key={idx}
-                          className="flex items-center text-sm font-medium text-slate-800"
-                        >
-                          <CheckCircle className="w-4 h-4 text-emerald-600 mr-2.5 flex-shrink-0" />
-                          <span>{h}</span>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3 pt-4 border-t border-slate-200 text-xs">
-                      <div className="bg-white p-3 rounded-xl border border-slate-200">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">
-                          Ejemplo Cobertura Verificada
-                        </span>
-                        <span className="font-bold text-slate-800 mt-1 block">
-                          {domain.sampleCoverage}
-                        </span>
-                      </div>
-                      <div className="bg-white p-3 rounded-xl border border-slate-200">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">
-                          Deducible Monitoreado
-                        </span>
-                        <span className="font-bold text-amber-900 mt-1 block">
-                          {domain.sampleDeductible}
-                        </span>
-                      </div>
-                    </div>
+          {DOMAINS_INFO.filter((d) => d.id === activeDomainTab).map((domain) => {
+            const Icon = domain.icon;
+            return (
+              <div
+                key={domain.id}
+                className="bg-slate-50 border border-slate-200 rounded-3xl p-8 lg:p-10 max-w-5xl mx-auto shadow-sm grid md:grid-cols-12 gap-8 items-center"
+              >
+                <div className="md:col-span-8">
+                  <div className="flex items-center gap-2 mb-3">
+                    <span
+                      className={`px-2.5 py-1 rounded-md text-xs font-bold border ${domain.badgeColor}`}
+                    >
+                      {domain.norm}
+                    </span>
                   </div>
 
-                  <div className="md:col-span-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-md text-center flex flex-col justify-center items-center">
-                    <div className="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4">
-                      <BookOpen size={28} />
-                    </div>
-                    <span className="text-xs font-black text-indigo-700 uppercase tracking-wider mb-1">
-                      Tesauro Activo
+                  <h3 className="text-2xl sm:text-3xl font-black text-slate-900 mb-2 flex items-center gap-2.5">
+                    <Icon className="w-7 h-7 text-indigo-600" />
+                    <span>{domain.title}</span>
+                    <span className="text-sm font-semibold text-slate-500">
+                      ({domain.subtitle})
                     </span>
-                    <p className="text-xs text-slate-500 mb-5 leading-relaxed">
-                      Indexación semántica PGVector de 3072 dimensiones sobre los clausulados
-                      colombianos de <strong>{domain.title}</strong>.
-                    </p>
-                    <button
-                      onClick={onRegisterClick}
-                      className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs sm:text-sm shadow-md transition-all cursor-pointer flex items-center justify-center gap-1.5"
-                    >
-                      <span>Auditar Cotización de {domain.title}</span>
-                      <ArrowRight size={14} />
-                    </button>
+                  </h3>
+
+                  <p className="text-slate-600 text-sm sm:text-base leading-relaxed mb-6">
+                    {domain.desc}
+                  </p>
+
+                  <div className="space-y-2.5 mb-6">
+                    {domain.highlights.map((h, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-center text-sm font-medium text-slate-800"
+                      >
+                        <CheckCircle className="w-4 h-4 text-emerald-600 mr-2.5 flex-shrink-0" />
+                        <span>{h}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 pt-4 border-t border-slate-200 text-xs">
+                    <div className="bg-white p-3 rounded-xl border border-slate-200">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase block">
+                        Ejemplo Cobertura Verificada
+                      </span>
+                      <span className="font-bold text-slate-800 mt-1 block">
+                        {domain.sampleCoverage}
+                      </span>
+                    </div>
+                    <div className="bg-white p-3 rounded-xl border border-slate-200">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase block">
+                        Deducible Monitoreado
+                      </span>
+                      <span className="font-bold text-amber-900 mt-1 block">
+                        {domain.sampleDeductible}
+                      </span>
+                    </div>
                   </div>
                 </div>
-              );
-            })}
+
+                <div className="md:col-span-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-md text-center flex flex-col justify-center items-center">
+                  <div className="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4">
+                    <BookOpen size={28} />
+                  </div>
+                  <span className="text-xs font-black text-indigo-700 uppercase tracking-wider mb-1">
+                    Tesauro Activo
+                  </span>
+                  <p className="text-xs text-slate-500 mb-5 leading-relaxed">
+                    Indexación semántica PGVector de 3072 dimensiones sobre los clausulados
+                    colombianos de <strong>{domain.title}</strong>.
+                  </p>
+                  <button
+                    onClick={onRegisterClick}
+                    className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs sm:text-sm shadow-md transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    <span>Auditar Cotización de {domain.title}</span>
+                    <ArrowRight size={14} />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </section>
 
@@ -871,57 +704,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {[
-              {
-                icon: <BookOpen className="w-6 h-6 text-white" />,
-                title: 'Abogado Virtual RAG',
-                description:
-                  'Genera dictámenes legales citando página y artículo exacto del clausulado registrado ante la SFC. Identifica argumentos de objeción y negociación al instante.',
-              },
-              {
-                icon: <FileCheck className="w-6 h-6 text-white" />,
-                title: 'Visor PDF con Evidencia Verbatim',
-                description:
-                  'Haz clic en cualquier celda de la comparativa y el visor integrado salta automáticamente a la página del contrato con la cláusula resaltada en color.',
-              },
-              {
-                icon: <ShieldCheck className="w-6 h-6 text-white" />,
-                title: 'Detección de Coberturas Fantasma',
-                description:
-                  'Identifica amparos prometidos en la carátula o cotización que no tienen respaldo en las condiciones generales de la aseguradora, evitando litigios.',
-              },
-              {
-                icon: <TrendingUp className="w-6 h-6 text-white" />,
-                title: 'Simulador de Riesgo en Deducibles',
-                description:
-                  'Calcula el deducible monetario real en salarios mínimos (SMMLV 2026) y porcentajes de pérdida sobre el valor asegurable real del cliente.',
-              },
-              {
-                icon: <BarChart3 className="w-6 h-6 text-white" />,
-                title: 'Ajuste Humano (HITL) y Notas',
-                description:
-                  'Control total: edita coberturas, recalcula sumas aseguradas e inserta notas consultivas en Markdown personalizadas para el cliente final.',
-              },
-              {
-                icon: <FileText className="w-6 h-6 text-white" />,
-                title: 'Exportación Ejecutiva PDF y Excel',
-                description:
-                  'Descarga informes listos para comités de compras y asambleas de copropiedad con cuadros de radar, análisis de brechas y cuadro de primas.',
-              },
-            ].map((feature, idx) => (
-              <div
-                key={idx}
-                className="bg-white p-8 rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-xl hover:border-indigo-300 transition-all duration-300 flex flex-col justify-between"
-              >
-                <div>
-                  <div className="inline-flex items-center justify-center p-3 bg-gradient-to-br from-indigo-600 to-blue-600 rounded-2xl shadow-md mb-6">
-                    {feature.icon}
+            {CAPABILITIES.map((feature, idx) => {
+              const Icon = feature.icon;
+              return (
+                <div
+                  key={idx}
+                  className="bg-white p-8 rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-xl hover:border-indigo-300 transition-all duration-300 flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="inline-flex items-center justify-center p-3 bg-gradient-to-br from-indigo-600 to-blue-600 rounded-2xl shadow-md mb-6">
+                      <Icon className="w-6 h-6 text-white" />
+                    </div>
+                    <h3 className="text-xl font-bold text-slate-900 mb-3">{feature.title}</h3>
+                    <p className="text-slate-600 text-sm leading-relaxed">{feature.description}</p>
                   </div>
-                  <h3 className="text-xl font-bold text-slate-900 mb-3">{feature.title}</h3>
-                  <p className="text-slate-600 text-sm leading-relaxed">{feature.description}</p>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>
@@ -939,49 +738,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-            {[
-              {
-                step: '01',
-                icon: <FileText className="w-6 h-6 text-white" />,
-                title: 'Sube las Cotizaciones',
-                description:
-                  'Arrastra los PDFs de las diferentes aseguradoras y asocia el cliente o copropiedad.',
-              },
-              {
-                step: '02',
-                icon: <Zap className="w-6 h-6 text-white" />,
-                title: 'Extracción & Cruzamiento RAG',
-                description:
-                  'La IA extrae primas, amparos y deducibles, cruzándolos contra los clausulados registrados.',
-              },
-              {
-                step: '03',
-                icon: <BarChart3 className="w-6 h-6 text-white" />,
-                title: 'Revisión Técnica & Dictamen',
-                description:
-                  'Revisa alertas de coberturas fantasma, notas del Abogado Virtual y deducibles críticos.',
-              },
-              {
-                step: '04',
-                icon: <CheckCircle className="w-6 h-6 text-white" />,
-                title: 'Presenta & Gana el Negocio',
-                description:
-                  'Exporta el informe ejecutivo en PDF o Excel y promueve la cotización ganadora a póliza.',
-              },
-            ].map((item, idx) => (
-              <div key={idx} className="relative text-center group">
-                <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-indigo-600 to-blue-600 text-white rounded-2xl shadow-lg mb-6 group-hover:scale-105 transition-transform">
-                  {item.icon}
+            {HOW_IT_WORKS_STEPS.map((item, idx) => {
+              const Icon = item.icon;
+              return (
+                <div key={idx} className="relative text-center group">
+                  <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-indigo-600 to-blue-600 text-white rounded-2xl shadow-lg mb-6 group-hover:scale-105 transition-transform">
+                    <Icon className="w-6 h-6 text-white" />
+                  </div>
+                  <div className="text-5xl font-black text-slate-100 absolute -top-5 left-1/2 transform -translate-x-1/2 -z-10 select-none">
+                    {item.step}
+                  </div>
+                  <h3 className="text-lg font-bold text-slate-900 mb-2">{item.title}</h3>
+                  <p className="text-slate-600 text-xs sm:text-sm leading-relaxed">
+                    {item.description}
+                  </p>
                 </div>
-                <div className="text-5xl font-black text-slate-100 absolute -top-5 left-1/2 transform -translate-x-1/2 -z-10 select-none">
-                  {item.step}
-                </div>
-                <h3 className="text-lg font-bold text-slate-900 mb-2">{item.title}</h3>
-                <p className="text-slate-600 text-xs sm:text-sm leading-relaxed">
-                  {item.description}
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>
@@ -1006,31 +779,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <span>Análisis Manual Tradicional</span>
               </div>
               <ul className="space-y-4 text-sm text-slate-300">
-                <li className="flex items-start gap-3">
-                  <X className="w-5 h-5 text-rose-400 flex-shrink-0 mt-0.5" />
-                  <span>
-                    Horas interminables transcribiendo primas y deducibles a hojas de Excel.
-                  </span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <X className="w-5 h-5 text-rose-400 flex-shrink-0 mt-0.5" />
-                  <span>
-                    Imposibilidad de leer clausulados de más de 120 páginas por cada cotización.
-                  </span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <X className="w-5 h-5 text-rose-400 flex-shrink-0 mt-0.5" />
-                  <span>
-                    Riesgo de recomendar pólizas que excluyen amparos exigidos por la Ley 675 o Ley
-                    80.
-                  </span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <X className="w-5 h-5 text-rose-400 flex-shrink-0 mt-0.5" />
-                  <span>
-                    Sin respaldo de texto verbatim cuando la aseguradora objeta un siniestro.
-                  </span>
-                </li>
+                {TRADITIONAL_PAINS.map((pain, idx) => (
+                  <li key={idx} className="flex items-start gap-3">
+                    <X className="w-5 h-5 text-rose-400 flex-shrink-0 mt-0.5" />
+                    <span>{pain}</span>
+                  </li>
+                ))}
               </ul>
             </div>
 
@@ -1041,32 +795,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <span>Con Comparador CSA</span>
               </div>
               <ul className="space-y-4 text-sm text-slate-200">
-                <li className="flex items-start gap-3">
-                  <Check className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5 stroke-[3]" />
-                  <span>
-                    Auditoría completa en menos de 2 minutos directamente desde los PDFs originales.
-                  </span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <Check className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5 stroke-[3]" />
-                  <span>
-                    Cruzamiento automático contra los clausulados reales registrados ante la SFC.
-                  </span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <Check className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5 stroke-[3]" />
-                  <span>
-                    Detección de alertas jurídicas y coberturas fantasma antes de presentar al
-                    cliente.
-                  </span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <Check className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5 stroke-[3]" />
-                  <span>
-                    Evidencia textual verbatim con enlace directo a la página y artículo del
-                    contrato.
-                  </span>
-                </li>
+                {CSA_BENEFITS.map((benefit, idx) => (
+                  <li key={idx} className="flex items-start gap-3">
+                    <Check className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5 stroke-[3]" />
+                    <span>{benefit}</span>
+                  </li>
+                ))}
               </ul>
             </div>
           </div>
@@ -1086,26 +820,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {[
-              {
-                text: 'En una licitación de copropiedad con 4 aseguradoras, el dictamen del Abogado Virtual detectó que dos propuestas omitían la reconstrucción obligatoria del Art. 15. Ganamos la cuenta de inmediato demostrando la falta técnica de la competencia.',
-                author: 'Carlos Rodríguez',
-                role: 'Director Técnico de Correduría',
-                rating: 5,
-              },
-              {
-                text: 'El visor interactivo que salta a la página exacta del PDF del clausulado nos ahorró semanas de discusiones. Le proyectamos la evidencia al cliente en la junta directiva y la decisión fue unánime.',
-                author: 'Ana María Vélez',
-                role: 'Gerente de Cuentas Corporativas',
-                rating: 5,
-              },
-              {
-                text: 'Administrar el portafolio de renovaciones con alertas automáticas a 60 y 30 días elevó nuestra retención de pólizas comerciales en más de un 25% este trimestre.',
-                author: 'Jorge L. Pérez',
-                role: 'Corredor de Seguros Independiente',
-                rating: 5,
-              },
-            ].map((t, i) => (
+            {TESTIMONIALS.map((t, i) => (
               <div
                 key={i}
                 className="bg-slate-50 p-8 rounded-3xl border border-slate-200 flex flex-col justify-between"
@@ -1207,16 +922,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 10 Ramos Soportados
               </h4>
               <ul className="space-y-2 text-xs">
-                <li>Copropiedades (Ley 675)</li>
-                <li>Cumplimiento (Ley 80)</li>
-                <li>Pyme & Comercial</li>
-                <li>Salud & Medicina Prepagada</li>
-                <li>Transporte de Carga</li>
-                <li>Autos & Flotas Comerciales</li>
-                <li>Vida Grupo & Personas</li>
-                <li>Hogar & Habitacional</li>
-                <li>Maquinaria & Equipos</li>
-                <li>Casco Embarcación (DIMAR)</li>
+                {FOOTER_DOMAINS.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
               </ul>
             </div>
 
@@ -1226,13 +934,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 Capacidades RAG
               </h4>
               <ul className="space-y-2 text-xs">
-                <li>Abogado Virtual RAG</li>
-                <li>Visor PDF Verbatim</li>
-                <li>Validación Bidireccional</li>
-                <li>Simulador de Deducibles</li>
-                <li>Auditoría HITL y Notas</li>
-                <li>Gestión de Renovaciones</li>
-                <li>Reportes Ejecutivos PDF / Excel</li>
+                {FOOTER_CAPABILITIES.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
               </ul>
             </div>
 

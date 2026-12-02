@@ -222,28 +222,30 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
   });
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 py-8 space-y-8 animate-fadeIn">
+    <div className="w-full max-w-7xl mx-auto px-4 py-8 space-y-8 transition-opacity duration-200">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-200">
         <div>
           <div className="flex items-center gap-3">
             {onBack && (
               <button
+                type="button"
                 onClick={onBack}
-                className="p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
                 title="Volver"
+                aria-label="Volver"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
             )}
-            <div className="p-2.5 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+            <div className="p-2.5 rounded-2xl bg-blue-50 text-blue-600">
               <Shield className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+              <h1 className="text-2xl font-black text-slate-900 tracking-tight">
                 Gestión de Aseguradoras
               </h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
+              <p className="text-sm text-slate-500">
                 Catálogo unificado de aseguradoras en Colombia, identidades de marca, RPA Rocketbot
                 y conectores API
               </p>
@@ -253,9 +255,10 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
 
         <div className="flex items-center gap-3">
           <button
+            type="button"
             onClick={handleSyncOfficial}
             disabled={syncing}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 font-semibold text-sm transition-all shadow-xs disabled:opacity-60"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold text-sm transition-all shadow-sm disabled:opacity-60"
             title="Sincroniza y actualiza los 15 líderes del mercado colombiano con sus datos oficiales SFC"
           >
             <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin text-blue-600' : ''}`} />
@@ -263,6 +266,7 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
           </button>
 
           <button
+            type="button"
             onClick={handleOpenCreate}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all"
           >
@@ -297,7 +301,7 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
             placeholder="Buscar por nombre, NIT, alias o posición de mercado..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500 text-sm"
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
           />
         </div>
 
@@ -305,7 +309,7 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
           <select
             value={selectedDomain}
             onChange={(e) => setSelectedDomain(e.target.value)}
-            className="w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+            className="w-full py-2.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <option value="all">Todos los Ramos</option>
             {ALL_DOMAINS.map((d) => (
@@ -318,18 +322,19 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
 
         <div className="md:col-span-3 flex items-center gap-2">
           <button
+            type="button"
             onClick={() => setFilterRpa(filterRpa === true ? null : true)}
             className={`flex-1 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
               filterRpa === true
-                ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300 shadow-xs'
-                : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400'
+                ? 'bg-purple-50 border-purple-300 text-purple-700 shadow-sm'
+                : 'border-slate-200 bg-white text-slate-600'
             }`}
           >
             <Bot className="w-3.5 h-3.5" />
             <span>RPA / API</span>
           </button>
 
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 px-2">
+          <span className="text-xs font-semibold text-slate-500 px-2">
             {filteredInsurers.length} de {insurers.length}
           </span>
         </div>
@@ -342,11 +347,9 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
           <p className="font-semibold text-sm">Cargando aseguradoras de Colombia...</p>
         </div>
       ) : filteredInsurers.length === 0 ? (
-        <div className="p-12 text-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl">
-          <Shield className="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600 mb-2" />
-          <p className="font-bold text-slate-700 dark:text-slate-300">
-            No se encontraron aseguradoras
-          </p>
+        <div className="p-12 text-center border-2 border-dashed border-slate-200 rounded-2xl">
+          <Shield className="w-10 h-10 mx-auto text-slate-300 mb-2" />
+          <p className="font-bold text-slate-700">No se encontraron aseguradoras</p>
           <p className="text-xs text-slate-400 mt-1">
             Intente cambiar los filtros o el término de búsqueda
           </p>
@@ -356,7 +359,7 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
           {filteredInsurers.map((ins) => (
             <div
               key={ins.id || ins.code}
-              className="group relative flex flex-col justify-between p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-blue-300 dark:hover:border-blue-700 hover:shadow-md transition-all"
+              className="group relative flex flex-col justify-between p-5 rounded-2xl border border-slate-200 bg-white hover:border-blue-300 hover:shadow-md transition-all"
             >
               <div className="space-y-4">
                 {/* Top card bar */}
@@ -364,10 +367,10 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
                   <div className="flex items-center gap-3">
                     <InsurerLogo insurerName={ins.name} logoUrl={ins.logoUrl} size="lg" />
                     <div>
-                      <h3 className="font-extrabold text-slate-900 dark:text-white group-hover:text-blue-600 transition-colors leading-tight">
+                      <h3 className="font-extrabold text-slate-900 group-hover:text-blue-600 transition-colors leading-tight">
                         {ins.name}
                       </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                      <p className="text-xs text-slate-500 font-medium">
                         NIT: {ins.nit || 'Sin registrar'}
                       </p>
                       {ins.domainUrl && (
@@ -386,16 +389,20 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
 
                   <div className="flex items-center gap-1">
                     <button
+                      type="button"
                       onClick={() => handleOpenEdit(ins)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-slate-100 transition-colors"
                       title="Editar aseguradora"
+                      aria-label={`Editar ${ins.name}`}
                     >
                       <Edit2 className="w-4 h-4" />
                     </button>
                     <button
+                      type="button"
                       onClick={() => handleDelete(ins.id || ins.code, ins.name)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
                       title="Eliminar o desactivar"
+                      aria-label={`Eliminar ${ins.name}`}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -404,36 +411,36 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
 
                 {/* Market position & Description */}
                 {ins.marketPosition && (
-                  <div className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-blue-50/70 dark:bg-blue-950/30 text-blue-800 dark:text-blue-300 border border-blue-100 dark:border-blue-900/40">
+                  <div className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-blue-50/70 text-blue-800 border border-blue-100">
                     {ins.marketPosition}
                   </div>
                 )}
 
-                <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
+                <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
                   {ins.description || ins.officialName}
                 </p>
 
                 {/* Automation capabilities */}
                 <div className="flex items-center gap-2 pt-1 flex-wrap">
                   {ins.rpaEnabled && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 dark:bg-purple-950/80 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700 border border-purple-200">
                       <Bot className="w-3 h-3" />
                       Rocketbot RPA
                     </span>
                   )}
                   {ins.apiEnabled && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">
                       <Zap className="w-3 h-3" />
                       API Conectada
                     </span>
                   )}
                   {ins.isActive ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">
                       <CheckCircle2 className="w-3 h-3 text-emerald-500" />
                       Activa
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-100 dark:bg-red-950/50 text-red-600 dark:text-red-400">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-100 text-red-600">
                       <XCircle className="w-3 h-3" />
                       Inactiva
                     </span>
@@ -441,14 +448,14 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
                 </div>
 
                 {/* Supported ramos badges */}
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center gap-1.5 flex-wrap">
+                <div className="pt-2 border-t border-slate-100 flex items-center gap-1.5 flex-wrap">
                   <span className="text-[10px] font-bold text-slate-400 mr-1 uppercase">
                     Ramos:
                   </span>
                   {(ins.supportedDomains || []).slice(0, 4).map((dom) => (
                     <span
                       key={dom}
-                      className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 capitalize"
+                      className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 capitalize"
                     >
                       {dom.replace('_', ' ')}
                     </span>
@@ -467,32 +474,39 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
 
       {/* Modal Create / Edit */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn">
-          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 md:p-8 space-y-6">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={editingInsurer ? 'Editar Aseguradora' : 'Nueva Aseguradora'}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm transition-opacity duration-200"
+        >
+          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-white rounded-3xl shadow-2xl border border-slate-200 p-6 md:p-8 space-y-6">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-200">
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400">
+                <div className="p-2 rounded-xl bg-blue-50 text-blue-600">
                   <Building2 className="w-6 h-6" />
                 </div>
                 <div>
-                  <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                  <h2 className="text-xl font-bold text-slate-900">
                     {editingInsurer ? 'Editar Aseguradora' : 'Nueva Aseguradora'}
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-500">
                     Configure identidad visual, datos corporativos y canales de integración
                   </p>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                aria-label="Cerrar modal"
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {errorMsg && (
-              <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-xs font-semibold">
+              <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
                 {errorMsg}
               </div>
             )}
@@ -500,7 +514,7 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
                     Nombre Comercial *
                   </label>
                   <input
@@ -509,12 +523,12 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
                     value={formData.name || ''}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     placeholder="Ej. Seguros SURA"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
                     Razón Social Oficial (SFC)
                   </label>
                   <input
@@ -522,12 +536,12 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
                     value={formData.officialName || ''}
                     onChange={(e) => setFormData({ ...formData, officialName: e.target.value })}
                     placeholder="Ej. Seguros Generales Suramericana S.A."
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
                     NIT / Identificación
                   </label>
                   <input
@@ -535,12 +549,12 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
                     value={formData.nit || ''}
                     onChange={(e) => setFormData({ ...formData, nit: e.target.value })}
                     placeholder="Ej. 890.903.407-9"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
                     Dominio Web Oficial
                   </label>
                   <input
@@ -548,12 +562,12 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
                     value={formData.domainUrl || ''}
                     onChange={(e) => setFormData({ ...formData, domainUrl: e.target.value })}
                     placeholder="Ej. segurossura.com.co"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
                     Color Primario Corporativo
                   </label>
                   <div className="flex items-center gap-2">
@@ -567,13 +581,13 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
                       type="text"
                       value={formData.primaryColor || '#0F172A'}
                       onChange={(e) => setFormData({ ...formData, primaryColor: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-mono"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
                     Monograma / Siglas (2-4 letras)
                   </label>
                   <input
@@ -584,13 +598,13 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
                       setFormData({ ...formData, monogram: e.target.value.toUpperCase() })
                     }
                     placeholder="Ej. SURA"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500 uppercase font-bold"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none uppercase font-bold"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-bold text-slate-700 mb-1">
                   URL del Logotipo (PNG / SVG o Favicon)
                 </label>
                 <input
@@ -598,12 +612,12 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
                   value={formData.logoUrl || ''}
                   onChange={(e) => setFormData({ ...formData, logoUrl: e.target.value })}
                   placeholder="https://... o dejar vacío para insignia SVG generativa"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-bold text-slate-700 mb-1">
                   Posición de Mercado / Especialidad
                 </label>
                 <input
@@ -611,12 +625,12 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
                   value={formData.marketPosition || ''}
                   onChange={(e) => setFormData({ ...formData, marketPosition: e.target.value })}
                   placeholder="Ej. Líder en Cumplimiento y Fianzas Estatales"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-bold text-slate-700 mb-1">
                   Descripción Técnica & Conectores
                 </label>
                 <textarea
@@ -624,12 +638,12 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
                   value={formData.description || ''}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   placeholder="Resumen del rol de la aseguradora y particularidades de emisión..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
                 />
               </div>
 
               {/* Toggles for RPA and API */}
-              <div className="grid grid-cols-2 gap-4 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+              <div className="grid grid-cols-2 gap-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
                 <label className="flex items-center gap-3 cursor-pointer">
                   <input
                     type="checkbox"
@@ -638,9 +652,7 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
                     className="w-4 h-4 text-purple-600 rounded-sm focus:ring-purple-500"
                   />
                   <div>
-                    <span className="block text-xs font-bold text-slate-800 dark:text-slate-200">
-                      RPA Rocketbot
-                    </span>
+                    <span className="block text-xs font-bold text-slate-800">RPA Rocketbot</span>
                     <span className="text-[11px] text-slate-400">Captura automática</span>
                   </div>
                 </label>
@@ -653,7 +665,7 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
                     className="w-4 h-4 text-emerald-600 rounded-sm focus:ring-emerald-500"
                   />
                   <div>
-                    <span className="block text-xs font-bold text-slate-800 dark:text-slate-200">
+                    <span className="block text-xs font-bold text-slate-800">
                       API / Multicotizador
                     </span>
                     <span className="text-[11px] text-slate-400">Emisión directa</span>
@@ -663,7 +675,7 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
 
               {/* Supported Ramos Selection */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
+                <label className="block text-xs font-bold text-slate-700 mb-2">
                   Ramos Soportados
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -677,7 +689,7 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
                         className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border text-left transition-all ${
                           isSelected
                             ? 'bg-blue-600 border-blue-600 text-white'
-                            : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50'
+                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                         }`}
                       >
                         {dom.label}
@@ -688,11 +700,11 @@ export const InsurerManager: React.FC<InsurerManagerProps> = ({ onBack }) => {
               </div>
 
               {/* Form buttons */}
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-semibold"
+                  className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 text-sm font-semibold"
                 >
                   Cancelar
                 </button>

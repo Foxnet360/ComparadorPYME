@@ -150,8 +150,7 @@ export const organizationService = {
           allyId: item.org_id,
           allyName: item.org_name || 'Correduría Aliada',
           status: (item.status as 'ACTIVE' | 'INACTIVE') || 'ACTIVE',
-          createdAt:
-            (item.created_at ? item.created_at.split('T')[0] : undefined) || '2026-01-01',
+          createdAt: (item.created_at ? item.created_at.split('T')[0] : undefined) || '2026-01-01',
         }));
       }
     } catch (err) {

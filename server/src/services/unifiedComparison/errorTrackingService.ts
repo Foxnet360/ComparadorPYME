@@ -4,6 +4,7 @@
  */
 
 import { supabase } from '../../config/database';
+import logger from '../../config/logger';
 
 type GenericDbResult = { data: unknown[] | null; error: unknown };
 
@@ -149,7 +150,7 @@ class ErrorTrackingService {
     this.errorBuffer.push(trackedError);
 
     // Log error
-    console.error(`❌ [ErrorTracking] ${category}: ${error.message} [${correlationId}]`);
+    logger.error({ err: error, category, correlationId }, '[ErrorTracking] Tracked error');
 
     // Flush if buffer is full
     if (this.errorBuffer.length >= this.bufferSize) {
@@ -178,13 +179,10 @@ class ErrorTrackingService {
 
       await errorsTable().insert(errors as Record<string, unknown>[]);
 
-      console.log(`📝 [ErrorTracking] Flushed ${this.errorBuffer.length} errors to database`);
+      logger.info({ count: this.errorBuffer.length }, '[ErrorTracking] Flushed errors to database');
       this.errorBuffer = [];
     } catch (dbError) {
-      console.error(
-        '❌ [ErrorTracking] Failed to flush errors:',
-        dbError instanceof Error ? dbError.message : String(dbError)
-      );
+      logger.error({ err: dbError }, '[ErrorTracking] Failed to flush errors');
     }
   }
 
@@ -259,10 +257,7 @@ class ErrorTrackingService {
         resolutionRate,
       };
     } catch (error) {
-      console.error(
-        '❌ [ErrorTracking] Failed to get error summary:',
-        error instanceof Error ? error.message : String(error)
-      );
+      logger.error({ err: error }, '[ErrorTracking] Failed to get error summary');
       return {
         total: 0,
         byCategory: {} as Record<ErrorCategory, number>,
@@ -287,13 +282,10 @@ class ErrorTrackingService {
 
       if (error) throw error;
 
-      console.log(`✅ [ErrorTracking] Error ${errorId} resolved: ${resolution}`);
+      logger.info({ errorId, resolution }, '[ErrorTracking] Error resolved');
       return true;
     } catch (error) {
-      console.error(
-        '❌ [ErrorTracking] Failed to resolve error:',
-        error instanceof Error ? error.message : String(error)
-      );
+      logger.error({ err: error, errorId }, '[ErrorTracking] Failed to resolve error');
       return false;
     }
   }
@@ -330,10 +322,7 @@ class ErrorTrackingService {
         resolution: err.resolution as string | undefined,
       }));
     } catch (error) {
-      console.error(
-        '❌ [ErrorTracking] Failed to get errors by category:',
-        error instanceof Error ? error.message : String(error)
-      );
+      logger.error({ err: error, category }, '[ErrorTracking] Failed to get errors by category');
       return [];
     }
   }

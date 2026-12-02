@@ -8,6 +8,7 @@ import { UnifiedComparisonResult, DeepModeResult } from '../../types/unifiedComp
 import { ThinkingLevel } from '@google/genai';
 import { getGenAI } from '../geminiClient';
 import { env } from '../../config/env';
+import logger from '../../config/logger';
 
 interface GeminiFile {
   name?: string;
@@ -49,8 +50,9 @@ export class DeepClauseValidator {
   ): Promise<DeepModeResult> {
     const correlationId = `deep-validation-${Date.now()}`;
 
-    console.log(
-      `🔍 [DeepClauseValidator] Starting validation with ${clausePaths.length} clauses [${correlationId}]`
+    logger.info(
+      { correlationId, clauseCount: clausePaths.length },
+      '[DeepClauseValidator] Starting validation'
     );
 
     try {
@@ -91,17 +93,18 @@ export class DeepClauseValidator {
         })),
       };
 
-      console.log(`✅ [DeepClauseValidator] Validation complete [${correlationId}]`);
-      console.log(
-        `📊 [DeepClauseValidator] Found ${deepResult.validations.length} validations, ${deepResult.discrepancies.length} discrepancies [${correlationId}]`
+      logger.info(
+        {
+          correlationId,
+          validationsCount: deepResult.validations.length,
+          discrepanciesCount: deepResult.discrepancies.length,
+        },
+        '[DeepClauseValidator] Validation complete'
       );
 
       return deepResult;
     } catch (error) {
-      console.error(
-        `❌ [DeepClauseValidator] Validation failed [${correlationId}]:`,
-        error instanceof Error ? error.message : String(error)
-      );
+      logger.error({ err: error, correlationId }, '[DeepClauseValidator] Validation failed');
       throw new Error(
         `Clause validation failed: ${error instanceof Error ? error.message : String(error)}`
       );
@@ -139,10 +142,7 @@ export class DeepClauseValidator {
 
         uploadedFiles.push(file);
       } catch (error) {
-        console.error(
-          `❌ [DeepClauseValidator] Failed to upload clause ${filePath}:`,
-          error instanceof Error ? error.message : String(error)
-        );
+        logger.error({ err: error, filePath }, '[DeepClauseValidator] Failed to upload clause');
         throw error;
       }
     }
@@ -215,7 +215,7 @@ Responde ÚNICAMENTE con el JSON. No incluyas explicaciones.`;
       { text: prompt },
     ];
 
-    console.log(`🤖 [DeepClauseValidator] Calling Gemini for validation [${correlationId}]`);
+    logger.info({ correlationId }, '[DeepClauseValidator] Calling Gemini for validation');
 
     const result = await ai.models.generateContent({
       model: env.GEMINI_CLAUSE_MODEL || env.GEMINI_MODEL,
@@ -232,14 +232,14 @@ Responde ÚNICAMENTE con el JSON. No incluyas explicaciones.`;
       throw new Error('Empty response from Gemini during validation');
     }
 
-    console.log(`✅ [DeepClauseValidator] Validation response received [${correlationId}]`);
+    logger.info({ correlationId }, '[DeepClauseValidator] Validation response received');
 
     try {
       return JSON.parse(result.text) as DeepValidationResponse;
     } catch (error) {
-      console.error(
-        `❌ [DeepClauseValidator] Failed to parse validation response [${correlationId}]:`,
-        error instanceof Error ? error.message : String(error)
+      logger.error(
+        { err: error, correlationId },
+        '[DeepClauseValidator] Failed to parse validation response'
       );
       throw new Error('Invalid validation response format');
     }
@@ -296,7 +296,7 @@ Responde ÚNICAMENTE con el JSON. No incluyas explicaciones.`;
     );
 
     if (insurerIndex === -1) {
-      console.warn(`⚠️ [DeepClauseValidator] Insurer not found: ${validation.insurer}`);
+      logger.warn({ insurer: validation.insurer }, '[DeepClauseValidator] Insurer not found');
       return;
     }
 
@@ -308,7 +308,10 @@ Responde ÚNICAMENTE con el JSON. No incluyas explicaciones.`;
     );
 
     if (!section) {
-      console.warn(`⚠️ [DeepClauseValidator] Coverage section not found: ${validation.coverage}`);
+      logger.warn(
+        { coverage: validation.coverage },
+        '[DeepClauseValidator] Coverage section not found'
+      );
       return;
     }
 

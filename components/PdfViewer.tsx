@@ -242,6 +242,7 @@ const PdfViewer: React.FC<PdfViewerProps> = ({
           <div className="flex items-center gap-2">
             {/* Zoom controls */}
             <button
+              type="button"
               onClick={zoomOut}
               className="p-1.5 hover:bg-slate-200 rounded-lg transition-colors"
               aria-label="Alejar"
@@ -252,6 +253,7 @@ const PdfViewer: React.FC<PdfViewerProps> = ({
               {Math.round(scale * 100)}%
             </span>
             <button
+              type="button"
               onClick={zoomIn}
               className="p-1.5 hover:bg-slate-200 rounded-lg transition-colors"
               aria-label="Acercar"
@@ -261,6 +263,7 @@ const PdfViewer: React.FC<PdfViewerProps> = ({
 
             {/* Close button */}
             <button
+              type="button"
               onClick={() => onClose?.()}
               className="p-1.5 hover:bg-slate-200 rounded-lg transition-colors ml-2"
               aria-label="Cerrar visor PDF"
@@ -273,6 +276,7 @@ const PdfViewer: React.FC<PdfViewerProps> = ({
         {/* Navigation bar */}
         <div className="flex items-center justify-center gap-4 px-4 py-2 border-b bg-slate-50">
           <button
+            type="button"
             onClick={() => goToPage(currentPage - 1)}
             disabled={currentPage <= 1}
             className="p-1.5 hover:bg-slate-200 rounded-lg transition-colors disabled:opacity-30"
@@ -295,6 +299,7 @@ const PdfViewer: React.FC<PdfViewerProps> = ({
           </div>
 
           <button
+            type="button"
             onClick={() => goToPage(currentPage + 1)}
             disabled={currentPage >= numPages}
             className="p-1.5 hover:bg-slate-200 rounded-lg transition-colors disabled:opacity-30"
@@ -305,11 +310,11 @@ const PdfViewer: React.FC<PdfViewerProps> = ({
         </div>
 
         {/* PDF Canvas */}
-        <div className="flex-1 overflow-auto flex items-center justify-center bg-slate-100 p-4">
-          {loading && <div className="text-slate-500">Cargando PDF...</div>}
+        <div className="flex-1 overflow-auto flex bg-slate-100 p-4">
+          {loading && <div className="text-slate-500 m-auto">Cargando PDF...</div>}
 
           {error && (
-            <div className="text-red-500 p-4 text-center">
+            <div className="text-red-500 p-4 text-center m-auto">
               <p className="font-medium">Error cargando PDF</p>
               <p className="text-sm mt-1">{error}</p>
             </div>
@@ -318,8 +323,8 @@ const PdfViewer: React.FC<PdfViewerProps> = ({
           {!loading && !error && (
             <canvas
               ref={canvasRef}
-              className="shadow-lg bg-white"
-              style={{ maxWidth: '100%', height: 'auto' }}
+              className="shadow-lg bg-white m-auto"
+              style={{ maxWidth: scale > 1 ? 'none' : '100%', height: 'auto' }}
             />
           )}
         </div>

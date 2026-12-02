@@ -57,10 +57,7 @@ const AppShell: React.FC = () => {
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const searchParams = new URLSearchParams(window.location.search);
-      if (searchParams.has('view') || searchParams.get('demo') === '1') {
-        return;
-      }
-
+      if (searchParams.has('view') || searchParams.get('demo') === '1') return;
       if (window.location.hash?.includes('type=recovery')) {
         navigateTo('RESET_PASSWORD', { replace: true });
         return;
@@ -68,15 +65,19 @@ const AppShell: React.FC = () => {
     }
     if (!handledBoot.current && bootstrapped) {
       handledBoot.current = true;
-      if (currentUser && currentView === 'LANDING') {
-        navigateTo('DASHBOARD', { replace: true });
-      }
+      if (currentUser && currentView === 'LANDING') navigateTo('DASHBOARD', { replace: true });
     }
   }, [bootstrapped, currentUser, currentView, navigateTo]);
 
-  const startNewAnalysis = () => { resetFlow(); navigateTo('ANALYZER'); };
-  const handleLogout = () => { handleSessionLogout(); resetFlow(); navigateTo('LANDING', { replace: true }); };
-  const navigateToDashboard = () => { navigateTo('DASHBOARD'); };
+  const startNewAnalysis = () => {
+    resetFlow();
+    navigateTo('ANALYZER');
+  };
+  const handleLogout = () => {
+    handleSessionLogout();
+    resetFlow();
+    navigateTo('LANDING', { replace: true });
+  };
 
   const publicView = renderPublicView({
     currentView,
@@ -104,7 +105,7 @@ const AppShell: React.FC = () => {
         currentView={currentView}
         showChatButton={status === AppStatus.COMPLETED || !!report}
         chatOpen={chatOpen}
-        onNavigateDashboard={navigateToDashboard}
+        onNavigateDashboard={() => navigateTo('DASHBOARD')}
         onOpenClients={() => navigateTo('CLIENTS')}
         onOpenPortfolio={() => navigateTo('PORTFOLIO')}
         onOpenAnalytics={() => navigateTo('ANALYTICS')}
@@ -141,6 +142,12 @@ const AppShell: React.FC = () => {
                 <RenewalDetailPage
                   renewalId={activeRenewalId}
                   onBack={() => navigateTo('PORTFOLIO')}
+                />
+              )}
+              {currentView === 'RENEWAL_DETAIL' && !activeRenewalId && (
+                <MissingReportFallback
+                  onBackToDashboard={() => navigateTo('PORTFOLIO', { replace: true })}
+                  onNewAudit={() => startNewAnalysis()}
                 />
               )}
             </PortfolioProvider>
@@ -208,7 +215,6 @@ const AppShell: React.FC = () => {
           setShowLegalModal(true);
         }}
       />
-
       <AppModals
         currentUser={currentUser}
         report={report}

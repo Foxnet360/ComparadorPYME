@@ -614,9 +614,12 @@ export const analysisController = {
       const orgId = req.user?.orgId;
       const role = req.user?.role;
 
-      const { limit, offset, clientId, error: queryError } = parseHistoryQueryParams(
-        req.query as Record<string, unknown> | undefined
-      );
+      const {
+        limit,
+        offset,
+        clientId,
+        error: queryError,
+      } = parseHistoryQueryParams(req.query as Record<string, unknown> | undefined);
       if (queryError) {
         res.status(400).json({ success: false, error: queryError });
         return;

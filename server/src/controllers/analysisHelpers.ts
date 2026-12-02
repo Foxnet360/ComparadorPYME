@@ -222,9 +222,7 @@ export async function propagateClauseAvailability(
         .in('id', selectedClauseIds);
       const activeInsurers = new Set(
         (clauseDocs || [])
-          .map((d: { insurer_name?: string | null }) =>
-            (d.insurer_name || '').toUpperCase().trim()
-          )
+          .map((d: { insurer_name?: string | null }) => (d.insurer_name || '').toUpperCase().trim())
           .filter(Boolean)
       );
       comparisonResult.quotes?.forEach((q: ComparisonResultQuote) => {
@@ -253,7 +251,9 @@ export async function propagateClauseAvailability(
       const canonicalFileInsurer = extractCanonicalInsurerName(cf.originalname || '').toUpperCase();
       comparisonResult.quotes?.forEach((q: ComparisonResultQuote) => {
         const insNorm = (q.insurerName || '').toUpperCase().trim();
-        const canonicalQuoteInsurer = extractCanonicalInsurerName(q.insurerName || '').toUpperCase();
+        const canonicalQuoteInsurer = extractCanonicalInsurerName(
+          q.insurerName || ''
+        ).toUpperCase();
         if (
           (insNorm && (fname.includes(insNorm) || insNorm.includes(fname))) ||
           (canonicalQuoteInsurer &&

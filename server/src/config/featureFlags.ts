@@ -3,6 +3,8 @@
  * Controls activation of new architecture components
  */
 
+import logger from './logger';
+
 export interface FeatureFlags {
   // Core features
   structuredClauseExtraction: boolean;
@@ -219,18 +221,12 @@ export class FeatureFlagManager {
   }
 
   private logFeatureFlags(): void {
-    console.log('🚩 [FeatureFlags] Configuration:');
     const flags = this.getFlags();
-    Object.entries(flags).forEach(([key, value]) => {
-      const status = value ? '✅' : '❌';
-      console.log(`   ${status} ${key}: ${value}`);
-    });
+    logger.info({ flags }, '[FeatureFlags] Configuration loaded');
 
     // Log any auto-disabled features
     if (!redisAvailable && flags.learningEngine) {
-      console.warn(
-        '⚠️ [FeatureFlags] learningEngine was disabled because REDIS_URL is not configured'
-      );
+      logger.warn('[FeatureFlags] learningEngine was disabled because REDIS_URL is not configured');
     }
   }
 
@@ -241,7 +237,7 @@ export class FeatureFlagManager {
         const parsed = JSON.parse(envFlags);
         this.flags = { ...this.flags, ...parsed };
       } catch (error) {
-        console.error('❌ [FeatureFlags] Failed to parse FEATURE_FLAGS:', error);
+        logger.error({ err: error }, '[FeatureFlags] Failed to parse FEATURE_FLAGS');
       }
     }
 
@@ -264,7 +260,7 @@ export class FeatureFlagManager {
 
   updateFlag(feature: keyof FeatureFlags, enabled: boolean): void {
     this.flags[feature] = enabled;
-    console.log(`🚩 [FeatureFlags] ${feature} = ${enabled}`);
+    logger.info({ feature, enabled }, '[FeatureFlags] Flag updated');
   }
 
   // Check if any legacy mode is active

@@ -14,6 +14,7 @@ import { featureFlags } from '../config/featureFlags';
 import { getCanonicalCoverageNames } from '../config/domainConstants';
 import { computeGapAnalysis, computePremiumDelta } from './renewalAnalytics';
 import { InsuranceDomain } from '../types/domain';
+import logger from '../config/logger';
 
 export interface ScoreWeights {
   coverage: number;
@@ -153,9 +154,7 @@ export const quoteScorer = {
     clauseValidation?: CoverageExistenceResult[],
     domain: InsuranceDomain = 'pyme'
   ): Promise<ScoringResult> | ScoringResult => {
-    console.log(
-      `📊 [quoteScorer] Calculating score for ${quote.insurerName} (domain=${domain})...`
-    );
+    logger.info({ insurer: quote.insurerName, domain }, '[quoteScorer] Calculating score');
 
     // Use variable comparison engine when enabled
     if (featureFlags.isEnabled('variableComparisonEngine') && allQuotes.length > 1) {
@@ -243,7 +242,10 @@ export const quoteScorer = {
       ...alertCounts,
     };
 
-    console.log(`✅ [quoteScorer] Score for ${quote.insurerName}: ${result.totalScore}/100`);
+    logger.info(
+      { insurer: quote.insurerName, totalScore: result.totalScore },
+      '[quoteScorer] Calculated score'
+    );
     return result;
   },
 
@@ -259,7 +261,7 @@ export const quoteScorer = {
     _clauseValidation?: CoverageExistenceResult[],
     domain: InsuranceDomain = 'pyme'
   ): Promise<ScoringResult> => {
-    console.log(`📊 [quoteScorer] Calculating variable-based score for ${quote.insurerName}...`);
+    logger.info({ insurer: quote.insurerName }, '[quoteScorer] Calculating variable-based score');
 
     const weights = { ...DEFAULT_WEIGHTS, ...customWeights };
     normalizeWeights(weights);
@@ -320,8 +322,9 @@ export const quoteScorer = {
       ...alertCounts,
     };
 
-    console.log(
-      `✅ [quoteScorer] Variable-based score for ${quote.insurerName}: ${result.totalScore}/100`
+    logger.info(
+      { insurer: quote.insurerName, totalScore: result.totalScore },
+      '[quoteScorer] Calculated variable-based score'
     );
     return result;
   },
@@ -808,8 +811,14 @@ function calculatePriceScore(
   else if (ratio <= 2.0) score = 30 - ((ratio - 1.5) / 0.5) * 30;
   else score = 0;
 
-  console.log(
-    `💰 [quoteScorer] Price score for ${quote.insurerName}: ${Math.round(score)}/100 (ratio: ${formatNumber(ratio, 2)}, basis: ${comparisonBasis})`
+  logger.debug(
+    {
+      insurer: quote.insurerName,
+      score: Math.round(score),
+      ratio: formatNumber(ratio, 2),
+      basis: comparisonBasis,
+    },
+    '[quoteScorer] Price score calculated'
   );
 
   return Math.round(clamp(score, 0, 100));
@@ -1096,7 +1105,10 @@ async function calculateVariableBasedScores(
           dedCount++;
         }
       } catch (_error) {
-        console.warn(`⚠️ [quoteScorer] Failed to parse deductible: ${result.quoteData.deductible}`);
+        logger.warn(
+          { deductible: result.quoteData.deductible },
+          '[quoteScorer] Failed to parse deductible'
+        );
       }
     }
 

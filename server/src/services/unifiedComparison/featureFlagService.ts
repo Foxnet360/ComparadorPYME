@@ -4,6 +4,7 @@
  */
 
 import { featureFlags } from '../../config/featureFlags';
+import logger from '../../config/logger';
 
 export interface RolloutConfig {
   percentage: number; // 0-100
@@ -91,7 +92,7 @@ class UnifiedComparisonFeatureFlag {
    */
   updateRolloutPercentage(percentage: number): void {
     this.rolloutConfig.percentage = Math.min(100, Math.max(0, percentage));
-    console.log(`🚩 [UnifiedComparison] Rollout percentage updated to ${percentage}%`);
+    logger.info({ percentage }, '[UnifiedComparison] Rollout percentage updated');
   }
 
   /**
@@ -100,7 +101,7 @@ class UnifiedComparisonFeatureFlag {
   addEnabledUser(userId: string): void {
     if (!this.rolloutConfig.enabledUsers?.includes(userId)) {
       this.rolloutConfig.enabledUsers = [...(this.rolloutConfig.enabledUsers || []), userId];
-      console.log(`🚩 [UnifiedComparison] Added user ${userId} to enabled list`);
+      logger.info({ userId }, '[UnifiedComparison] Added user to enabled list');
     }
   }
 
@@ -110,7 +111,7 @@ class UnifiedComparisonFeatureFlag {
   removeEnabledUser(userId: string): void {
     this.rolloutConfig.enabledUsers =
       this.rolloutConfig.enabledUsers?.filter((id) => id !== userId) || [];
-    console.log(`🚩 [UnifiedComparison] Removed user ${userId} from enabled list`);
+    logger.info({ userId }, '[UnifiedComparison] Removed user from enabled list');
   }
 
   /**
@@ -118,7 +119,7 @@ class UnifiedComparisonFeatureFlag {
    */
   setEnabledUsers(userIds: string[]): void {
     this.rolloutConfig.enabledUsers = [...userIds];
-    console.log(`🚩 [UnifiedComparison] Enabled users list updated (${userIds.length} users)`);
+    logger.info({ count: userIds.length }, '[UnifiedComparison] Enabled users list updated');
   }
 }
 

@@ -5,6 +5,8 @@
  * CORS_ORIGINS to their real frontend origins.
  */
 
+import logger from './logger';
+
 const DEFAULT_ORIGINS = ['http://localhost:3000', 'http://localhost:8080'];
 
 export const getCorsOrigins = (env: NodeJS.ProcessEnv = process.env): string[] => {
@@ -17,10 +19,10 @@ export const getCorsOrigins = (env: NodeJS.ProcessEnv = process.env): string[] =
     if (Array.isArray(parsed) && parsed.every((origin) => typeof origin === 'string')) {
       return parsed as string[];
     }
-    console.warn('⚠️ [CORS] CORS_ORIGINS is not a valid JSON string array, using defaults');
+    logger.warn('[CORS] CORS_ORIGINS is not a valid JSON string array, using defaults');
     return DEFAULT_ORIGINS;
   } catch (error) {
-    console.error('❌ [CORS] Failed to parse CORS_ORIGINS:', error);
+    logger.error({ err: error }, '[CORS] Failed to parse CORS_ORIGINS');
     return DEFAULT_ORIGINS;
   }
 };

@@ -8,6 +8,7 @@
  */
 
 import { supabase, handleDbError } from './baseRepository';
+import logger from '../config/logger';
 import { ForbiddenError, NotFoundError } from '../errors';
 import type { TablesInsert, TablesUpdate, Json } from '../types/database';
 
@@ -398,7 +399,7 @@ export async function recordDelegationAudit(entry: {
     notes: entry.notes ?? null,
   } as never);
   if (error) {
-    console.warn('⚠️ [ClientRepository] Failed to record delegation audit:', error.message);
+    logger.warn({ err: error }, '[ClientRepository] Failed to record delegation audit');
   }
 }
 

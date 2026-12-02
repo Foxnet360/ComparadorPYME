@@ -44,7 +44,9 @@ describe('Fase 3 Remediation (F3-T1, F3-T2, F3-T3)', () => {
     expect(getDomainIvaRate('salud')).toBe(0.05);
     expect(getDomainIvaRate('vida_grupo')).toBe(0);
     expect(getDomainIvaRate('pyme')).toBe(0.19);
-    expect(extractPremiumBreakdown({ netPremium: 1_000_000 }, 'salud').totalPayable).toBe(1_050_000);
+    expect(extractPremiumBreakdown({ netPremium: 1_000_000 }, 'salud').totalPayable).toBe(
+      1_050_000
+    );
   });
 
   it('F3-T2: parseDeductible captures USD currency instead of dropping it', () => {
@@ -167,7 +169,7 @@ describe('Fase 3 Remediation (F3-T1, F3-T2, F3-T3)', () => {
     const report = await matrixRowsToComparisonReport(matrix, files, { domain: 'salud' });
     const allianz = report.quotes.find((q) => q.insurerName === 'ALLIANZ');
     const sbs = report.quotes.find((q) => q.insurerName === 'SBS') as
-      | (typeof report.quotes)[number] & { isFailed?: boolean }
+      | ((typeof report.quotes)[number] & { isFailed?: boolean })
       | undefined;
 
     expect(allianz?.priceAnnual).toBe(1_800_000);
@@ -184,7 +186,10 @@ describe('Fase 3 Remediation (F3-T1, F3-T2, F3-T3)', () => {
     expect(index.avgPremiumAnnual).toBe(10_000_000);
 
     const mig040 = fs.readFileSync(
-      path.join(__dirname, '../../server/supabase/migrations/040_fix_daas_currency_and_conversion.sql'),
+      path.join(
+        __dirname,
+        '../../server/supabase/migrations/040_fix_daas_currency_and_conversion.sql'
+      ),
       'utf-8'
     );
     const mig040Code = mig040

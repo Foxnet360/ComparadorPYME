@@ -11,6 +11,7 @@
 import React, { useEffect, useState } from 'react';
 import { listRenewals, listRenewalEvents, transitionRenewal } from '../services/portfolioService';
 import { RenewalTimeline } from '../components/RenewalTimeline';
+import { formatCOP } from '../utils/formatCurrency';
 import type {
   PortfolioRenewal,
   RenewalEvent,
@@ -70,7 +71,7 @@ const RenewalDetail: React.FC<RenewalDetailProps> = ({ renewalId, onBack }) => {
         if (cancelled) return;
         const found = renewalRows.find((r) => r.id === renewalId) ?? null;
         if (!found) {
-          setError('La renovación no existe o no pertenece a tu portafolio.');
+          setError('La renovación no existe o no pertenece a su portafolio.');
         } else {
           setRenewal(found);
           setEvents(eventRows);
@@ -106,7 +107,7 @@ const RenewalDetail: React.FC<RenewalDetailProps> = ({ renewalId, onBack }) => {
   if (!renewal) {
     return (
       <section aria-label="Detalle de renovación">
-        <p role="alert">{error ?? 'La renovación no existe o no pertenece a tu portafolio.'}</p>
+        <p role="alert">{error ?? 'La renovación no existe o no pertenece a su portafolio.'}</p>
         {onBack && (
           <button type="button" onClick={onBack}>
             Volver al portafolio
@@ -168,7 +169,7 @@ const RenewalDetail: React.FC<RenewalDetailProps> = ({ renewalId, onBack }) => {
         {renewal.final_premium != null && (
           <div>
             <dt className="text-sm text-slate-500">Prima final</dt>
-            <dd className="font-medium text-slate-800">{renewal.final_premium}</dd>
+            <dd className="font-medium text-slate-800">{formatCOP(renewal.final_premium)}</dd>
           </div>
         )}
         {renewal.loss_reason && (

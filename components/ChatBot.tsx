@@ -18,7 +18,7 @@ interface ChatBotProps {
 
 const INITIAL_MESSAGE: ChatMessage = {
   role: 'model',
-  text: 'Hola, soy SeguroBot AI. Puedo responder preguntas sobre las cotizaciones analizadas y los clausulados. ¿En qué puedo ayudarte?',
+  text: 'Hola, soy SeguroBot AI. Puedo responder preguntas sobre las cotizaciones analizadas y los clausulados. ¿En qué puedo ayudarle?',
   timestamp: new Date(),
 };
 
@@ -26,6 +26,7 @@ const ChatBot: React.FC<ChatBotProps> = ({ reportContext, isOpen, onClose }) => 
   const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_MESSAGE]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isThinking, setIsThinking] = useState(false);
   const [threadId, setThreadId] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(true);
@@ -148,6 +149,7 @@ const ChatBot: React.FC<ChatBotProps> = ({ reportContext, isOpen, onClose }) => 
     setMessages((prev) => [...prev, userMessage]);
     setInput('');
     setIsLoading(true);
+    setIsThinking(true);
     setShowSuggestions(false);
 
     try {
@@ -185,11 +187,12 @@ const ChatBot: React.FC<ChatBotProps> = ({ reportContext, isOpen, onClose }) => 
         ...prev,
         {
           role: 'model',
-          text: 'Lo siento, hubo un error al procesar tu pregunta. Por favor intenta de nuevo.',
+          text: 'Lo siento, hubo un error al procesar su pregunta. Por favor intente de nuevo.',
           timestamp: new Date(),
         },
       ]);
     } finally {
+      setIsThinking(false);
       setIsLoading(false);
     }
   };
@@ -212,7 +215,7 @@ const ChatBot: React.FC<ChatBotProps> = ({ reportContext, isOpen, onClose }) => 
       role="dialog"
       aria-modal="true"
       aria-label="Chat SeguroBot AI"
-      className="fixed bottom-4 right-4 md:bottom-8 md:right-8 w-[90vw] md:w-[450px] h-[600px] max-h-[80vh] bg-white rounded-2xl shadow-2xl flex flex-col border border-slate-200 z-50 animate-in slide-in-from-bottom-10 fade-in duration-300"
+      className="fixed bottom-4 right-4 md:bottom-8 md:right-8 w-[90vw] md:w-[450px] h-[600px] max-h-[80vh] bg-white rounded-2xl shadow-2xl flex flex-col border border-slate-200 z-50 transition-all duration-300"
     >
       {/* Header */}
       <div className="bg-indigo-600 p-4 rounded-t-2xl flex justify-between items-center text-white">
@@ -313,6 +316,18 @@ const ChatBot: React.FC<ChatBotProps> = ({ reportContext, isOpen, onClose }) => 
           </div>
         ))}
 
+        {/* Thinking indicator */}
+        {isThinking && (
+          <div className="flex justify-start">
+            <div className="max-w-[85%] rounded-2xl p-3 text-sm bg-white text-slate-800 border border-slate-200 rounded-tl-none shadow-sm">
+              <div className="flex items-center space-x-2 text-slate-500">
+                <Loader2 size={14} className="animate-spin" />
+                <span>Pensando...</span>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Suggestions */}
         {showSuggestions && suggestions.length > 0 && !isLoading && (
           <div className="mt-4">
@@ -323,6 +338,7 @@ const ChatBot: React.FC<ChatBotProps> = ({ reportContext, isOpen, onClose }) => 
             <div className="flex flex-wrap gap-2">
               {suggestions.map((suggestion, idx) => (
                 <button
+                  type="button"
                   key={idx}
                   onClick={() => handleSendMessage(undefined, suggestion)}
                   className="text-xs bg-white border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50 rounded-full px-3 py-1.5 text-slate-600 transition-colors text-left"
@@ -344,16 +360,19 @@ const ChatBot: React.FC<ChatBotProps> = ({ reportContext, isOpen, onClose }) => 
           className="flex items-center space-x-2 bg-slate-100 rounded-full px-4 py-2 border border-transparent focus-within:border-indigo-300 focus-within:bg-white transition-all"
         >
           <input
+            ref={inputRef}
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Pregunta sobre las pólizas..."
+            aria-label="Escribir pregunta sobre las pólizas"
             className="flex-grow bg-transparent outline-none text-sm text-slate-800 placeholder-slate-400"
             disabled={isLoading}
           />
           <button
             type="submit"
             disabled={isLoading || !input.trim()}
+            aria-label="Enviar mensaje"
             className="p-2 bg-indigo-600 text-white rounded-full hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-md"
           >
             {isLoading ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}

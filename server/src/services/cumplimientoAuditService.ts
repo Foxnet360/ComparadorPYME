@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import { Type } from '@google/genai';
 import { env } from '../config/env';
+import logger from '../config/logger';
 import { getGenAI } from './geminiClient';
 import { parseJsonWithRepair } from './jsonRepair';
 import { pdfExtractor } from './pdfExtractor';
@@ -645,7 +646,7 @@ ${cleanText.slice(0, 45000)}`;
           : [],
       };
     } catch (error) {
-      console.warn('[CumplimientoAuditService] Gemini quote extraction fallback:', error);
+      logger.warn({ err: error }, '[CumplimientoAuditService] Gemini quote extraction fallback');
     }
   }
 

@@ -1,6 +1,7 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import type { RealtimeClientOptions, WebSocketLikeConstructor } from '@supabase/realtime-js';
 import { Database } from '../types/database';
+import logger from './logger';
 import WebSocket from 'ws';
 
 // Opciones para Node.js 20 (sin WebSocket nativo)
@@ -54,7 +55,7 @@ let _supabaseInstance: SupabaseClient<Database> | null = null;
 function getSupabaseInstance(): SupabaseClient<Database> {
   if (!_supabaseInstance) {
     _supabaseInstance = createSupabaseClient();
-    console.log('📦 [Supabase] Client initialized for project:', process.env.SUPABASE_URL);
+    logger.info({ supabaseUrl: process.env.SUPABASE_URL }, '[Supabase] Client initialized');
   }
   return _supabaseInstance;
 }

@@ -9,6 +9,7 @@ import { structuredClauseExtractor } from './structuredClauseExtractor';
 import { hybridDeductibleParser, HybridDeductibleResult } from './hybridDeductibleParser';
 import { deductibleEquals, extractDeductibleFromClauseText } from './deductibleFormatter';
 import { featureFlags } from '../config/featureFlags';
+import logger from '../config/logger';
 
 export type AlertLevel = 'CRITICAL' | 'WARNING' | 'INFO' | 'GOOD';
 
@@ -203,9 +204,9 @@ export const crossReferenceEngine = {
         });
       }
     } catch (error) {
-      console.error(
-        `❌ [crossReference] Error in structured cross-reference ${coverage.name}:`,
-        error
+      logger.error(
+        { err: error, coverageName: coverage.name },
+        '[crossReference] Error in structured cross-reference'
       );
       // Fall back to legacy
       return crossReferenceCoverageLegacy(coverage, insurerName);
@@ -218,8 +219,9 @@ export const crossReferenceEngine = {
    * Cross-reference all coverages in a quote
    */
   crossReferenceQuote: async (quote: ParsedQuote): Promise<CrossReferenceResult[]> => {
-    console.log(
-      `🔍 [crossReference] Cross-referencing ${quote.coverages.length} coverages for ${quote.insurerName}...`
+    logger.info(
+      { insurer: quote.insurerName, coveragesCount: quote.coverages.length },
+      '[crossReference] Cross-referencing coverages'
     );
 
     const results: CrossReferenceResult[] = [];
@@ -229,7 +231,7 @@ export const crossReferenceEngine = {
       results.push(result);
     }
 
-    console.log(`✅ [crossReference] Completed cross-reference for ${quote.insurerName}`);
+    logger.info({ insurer: quote.insurerName }, '[crossReference] Completed cross-reference');
     return results;
   },
 
@@ -240,9 +242,7 @@ export const crossReferenceEngine = {
   crossReferenceQuotesBatch: async (
     quotes: ParsedQuote[]
   ): Promise<Map<number, CrossReferenceResult[]>> => {
-    console.log(
-      `🔍 [crossReference] Starting batch cross-reference for ${quotes.length} quotes...`
-    );
+    logger.info({ quotesCount: quotes.length }, '[crossReference] Starting batch cross-reference');
 
     const results = new Map<number, CrossReferenceResult[]>();
 
@@ -260,8 +260,9 @@ export const crossReferenceEngine = {
       }
     }
 
-    console.log(
-      `🔍 [crossReference] Found ${uniqueCoverages.size} unique coverages across ${quotes.length} quotes`
+    logger.info(
+      { uniqueCoveragesCount: uniqueCoverages.size, quotesCount: quotes.length },
+      '[crossReference] Found unique coverages across quotes'
     );
 
     // Search clauses once per unique coverage with bounded concurrency (without insurer filter for broader results)
@@ -279,7 +280,10 @@ export const crossReferenceEngine = {
         );
         coverageClauses.set(name, searchResult);
       } catch (error) {
-        console.error(`❌ [crossReference] Error searching for ${name}:`, error);
+        logger.error(
+          { err: error, coverageName: name },
+          '[crossReference] Error searching coverage'
+        );
         coverageClauses.set(name, { clauses: [], isFallback: false });
       }
     });
@@ -306,21 +310,16 @@ export const crossReferenceEngine = {
               );
             })
           : [];
-        const relevantClauses =
-          insurerClauses.length > 0 ? insurerClauses : clauseResult.clauses;
+        const relevantClauses = insurerClauses.length > 0 ? insurerClauses : clauseResult.clauses;
         const effectiveFallback = clauseResult.isFallback || insurerClauses.length === 0;
 
-        return buildCrossReferenceResultFromClauses(
-          coverage,
-          relevantClauses,
-          effectiveFallback
-        );
+        return buildCrossReferenceResultFromClauses(coverage, relevantClauses, effectiveFallback);
       });
 
       results.set(i, quoteResults);
     }
 
-    console.log(`✅ [crossReference] Completed batch cross-reference`);
+    logger.info('[crossReference] Completed batch cross-reference');
     return results;
   },
 };
@@ -349,7 +348,10 @@ async function crossReferenceCoverageLegacy(
 
     return buildCrossReferenceResultFromClauses(coverage, clauses, isFallback);
   } catch (error) {
-    console.error(`❌ [crossReference] Error cross-referencing ${coverage.name}:`, error);
+    logger.error(
+      { err: error, coverageName: coverage.name },
+      '[crossReference] Error cross-referencing coverage'
+    );
     const coverageName = coverage.canonicalName || coverage.name;
     return {
       coverageName,
@@ -490,7 +492,10 @@ async function buildCrossReferenceResultFromClauses(
       });
     }
   } catch (error) {
-    console.error(`❌ [crossReference] Error cross-referencing ${coverage.name}:`, error);
+    logger.error(
+      { err: error, coverageName: coverage.name },
+      '[crossReference] Error building cross-reference result'
+    );
     result.alerts.push({
       level: 'INFO',
       coverageName: result.coverageName,

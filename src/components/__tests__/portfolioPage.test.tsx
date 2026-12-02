@@ -73,8 +73,8 @@ describe('Portfolio page', () => {
 
     expect(await screen.findByText('Acme SAS')).toBeTruthy();
     expect(screen.getByText('Sura')).toBeTruthy();
-    expect(screen.getByText('autos')).toBeTruthy();
-    expect(screen.getByText('in_review')).toBeTruthy();
+    expect(screen.getByText('Autos')).toBeTruthy();
+    expect(screen.getByText('En revisión')).toBeTruthy();
   });
 
   it('shows an empty-state message when there are no clients', async () => {

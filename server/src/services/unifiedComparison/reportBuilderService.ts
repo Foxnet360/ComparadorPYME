@@ -113,7 +113,8 @@ export async function matrixRowsToComparisonReport(
         r.isBaseline ||
         r.id === 'baseline_column' ||
         (Array.isArray(r.cells) && r.cells[0]?.isBaseline === true)
-    ) || (matrixInsurers[0]?.includes('(Póliza Actual)') ?? false);
+    ) ||
+    (matrixInsurers[0]?.includes('(Póliza Actual)') ?? false);
   const leadingRefOffset = hasGoverningRefCol || hasBaselineCol ? 1 : 0;
   const candidateMatrixInsurers =
     leadingRefOffset > 0 ? matrixInsurers.slice(leadingRefOffset) : matrixInsurers;
@@ -951,7 +952,9 @@ export async function matrixRowsToComparisonReport(
     return b.score - a.score;
   });
   const bestQuote =
-    quotes.find((q) => !(q as UnifiedQuote & { isFailed?: boolean }).isFailed && q.priceAnnual > 0) ||
+    quotes.find(
+      (q) => !(q as UnifiedQuote & { isFailed?: boolean }).isFailed && q.priceAnnual > 0
+    ) ||
     quotes.find((q) => !(q as UnifiedQuote & { isFailed?: boolean }).isFailed) ||
     quotes[0];
 

@@ -44,11 +44,7 @@ export const generatePDF = async (
       renderEconomicAndRegulatorySection,
       renderCommercialPoliciesSection,
     },
-  ] = await Promise.all([
-    import('jspdf'),
-    import('./pdf/pdfHeader'),
-    import('./pdf/pdfSections'),
-  ]);
+  ] = await Promise.all([import('jspdf'), import('./pdf/pdfHeader'), import('./pdf/pdfSections')]);
   const doc = new jsPDF();
   const today = new Date().toLocaleDateString('es-ES');
   const domain = report.domain || 'pyme';

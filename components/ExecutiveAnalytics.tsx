@@ -42,6 +42,7 @@ export const ExecutiveAnalytics: React.FC<ExecutiveAnalyticsProps> = ({
   const [simulateDemo, setSimulateDemo] = useState<boolean>(false);
   const [data, setData] = useState<ExecutiveAnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const [allies, setAllies] = useState<Ally[]>(analyticsService.getAvailableAllies());
 
@@ -63,6 +64,7 @@ export const ExecutiveAnalytics: React.FC<ExecutiveAnalyticsProps> = ({
 
   const loadAnalytics = async () => {
     setLoading(true);
+    setError(null);
     try {
       const result = await analyticsService.getExecutiveAnalytics(
         role,
@@ -73,21 +75,28 @@ export const ExecutiveAnalytics: React.FC<ExecutiveAnalyticsProps> = ({
       setData(result);
     } catch (err) {
       console.error('Error loading analytics:', err);
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo cargar la analítica ejecutiva. Por favor intente nuevamente.'
+      );
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto pb-12">
+    <div className="space-y-6 transition-opacity duration-300 max-w-7xl mx-auto pb-12">
       {/* Navigation & Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
         <div className="flex items-center space-x-4">
           {onBackToDashboard && (
             <button
+              type="button"
               onClick={onBackToDashboard}
               className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors"
               title="Volver al Panel de Control"
+              aria-label="Volver al Panel de Control"
             >
               <ArrowLeft size={20} />
             </button>
@@ -228,7 +237,7 @@ export const ExecutiveAnalytics: React.FC<ExecutiveAnalyticsProps> = ({
 
       {/* Simulated / Benchmark Data Indicator */}
       {data?.isSimulated && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 px-4 flex items-center justify-between text-xs text-amber-900 shadow-xs">
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 px-4 flex items-center justify-between text-xs text-amber-900 shadow-sm">
           <div className="flex items-center space-x-2">
             <Activity size={16} className="text-amber-600 shrink-0" />
             <span>
@@ -243,9 +252,34 @@ export const ExecutiveAnalytics: React.FC<ExecutiveAnalyticsProps> = ({
         </div>
       )}
 
-      {loading || !data ? (
+      {loading ? (
         <div className="bg-white p-12 rounded-2xl border border-slate-200 text-center text-slate-400 font-medium">
           Cargando analítica ejecutiva server-side...
+        </div>
+      ) : error ? (
+        <div
+          role="alert"
+          className="bg-white p-8 rounded-2xl border border-rose-200 text-center space-y-4 shadow-sm"
+        >
+          <p className="text-sm font-semibold text-rose-700">{error}</p>
+          <button
+            type="button"
+            onClick={() => void loadAnalytics()}
+            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-colors"
+          >
+            Reintentar
+          </button>
+        </div>
+      ) : !data ? (
+        <div className="bg-white p-12 rounded-2xl border border-slate-200 text-center text-slate-500 font-medium space-y-3">
+          <p>No se encontraron datos de analítica disponibles.</p>
+          <button
+            type="button"
+            onClick={() => void loadAnalytics()}
+            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-colors"
+          >
+            Reintentar
+          </button>
         </div>
       ) : (
         <>

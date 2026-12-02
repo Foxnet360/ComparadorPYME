@@ -4,6 +4,7 @@
  */
 
 import { supabase } from '../config/database';
+import logger from '../config/logger';
 import { PostgrestError } from '@supabase/supabase-js';
 
 export class RepositoryError extends Error {
@@ -19,7 +20,7 @@ export class RepositoryError extends Error {
 
 export function handleDbError(error: PostgrestError | null, context: string): void {
   if (error) {
-    console.error(`❌ [Repository] ${context}:`, error);
+    logger.error({ err: error, context }, '[Repository] Database operation failed');
     throw new RepositoryError(`${context} failed: ${error.message}`, error.code, error);
   }
 }

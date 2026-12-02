@@ -311,6 +311,29 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             <BarChart3 size={18} />
             <span>Analítica Ejecutiva</span>
           </button>
+          {currentUser &&
+            (currentUser.role === 'super_admin' ||
+              currentUser.role === 'ally_admin' ||
+              currentUser.role === 'ADMIN') && (
+              <button
+                type="button"
+                onClick={() => closeAndRun(onOpenUsers)}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-700 hover:bg-slate-100"
+              >
+                <ShieldCheck size={18} />
+                <span>Gestión de Usuarios y Aliados</span>
+              </button>
+            )}
+          {currentUser && (currentUser.role === 'super_admin' || currentUser.role === 'ADMIN') && (
+            <button
+              type="button"
+              onClick={() => closeAndRun(onOpenInsurers)}
+              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-700 hover:bg-slate-100"
+            >
+              <Building2 size={18} />
+              <span>Gestión de Aseguradoras</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => closeAndRun(onOpenClauseAdmin)}
@@ -319,6 +342,16 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             <Library size={18} />
             <span>Biblioteca de Clausulados</span>
           </button>
+          {onOpenLegal && (
+            <button
+              type="button"
+              onClick={() => closeAndRun(onOpenLegal)}
+              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-700 hover:bg-slate-100"
+            >
+              <Scale size={18} />
+              <span>Marco Legal y Privacidad</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => closeAndRun(onLogout)}

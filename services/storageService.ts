@@ -263,9 +263,7 @@ export const storageService = {
     }
 
     try {
-      const response = await apiClient.fetch(
-        `/history?clientId=${encodeURIComponent(clientId)}`
-      );
+      const response = await apiClient.fetch(`/history?clientId=${encodeURIComponent(clientId)}`);
       const rawData = await response.json();
       const cloudEntries = transformCloudHistory(rawData);
       // Filter client-side as well in case the endpoint ignores clientId

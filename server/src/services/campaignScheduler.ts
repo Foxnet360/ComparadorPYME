@@ -12,6 +12,7 @@
  */
 
 import cron from 'node-cron';
+import logger from '../config/logger';
 import { supabase, handleDbError } from '../repositories/baseRepository';
 import { runCampaignTick } from './campaignService';
 import { runRenewalDetection } from './renewalDetection';
@@ -127,7 +128,7 @@ export function startCampaignScheduler(
       try {
         await runRenewalDetection({ horizonDays });
       } catch (err) {
-        console.error('❌ [campaignScheduler] Renewal detection failed:', err);
+        logger.error({ err }, '[campaignScheduler] Renewal detection failed');
       }
       return runCampaignTick({});
     },
@@ -135,7 +136,7 @@ export function startCampaignScheduler(
   });
   activeScheduler = scheduler;
   if (scheduler) {
-    console.log('🕐 [campaignScheduler] started with advisory-lock leader election');
+    logger.info('[campaignScheduler] started with advisory-lock leader election');
   }
   return scheduler;
 }

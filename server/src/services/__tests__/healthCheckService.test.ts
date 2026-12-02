@@ -22,12 +22,19 @@ vi.mock('@supabase/supabase-js', () => ({
   })),
 }));
 
-vi.mock('ioredis', () => ({
-  Redis: vi.fn().mockImplementation(() => ({
-    ping: vi.fn().mockResolvedValue('PONG'),
-    quit: vi.fn().mockResolvedValue(undefined),
-  })),
-}));
+vi.mock('ioredis', () => {
+  class RedisMock {
+    on = vi.fn();
+    ping = vi.fn().mockResolvedValue('PONG');
+    quit = vi.fn().mockResolvedValue(undefined);
+    disconnect = vi.fn();
+    status = 'ready';
+  }
+  return {
+    default: RedisMock,
+    Redis: RedisMock,
+  };
+});
 
 describe('Health Check Service', () => {
   beforeEach(() => {

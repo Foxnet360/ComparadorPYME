@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { FileText, Loader2, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { ConfirmModal } from '../common/ConfirmModal';
+import { getCaseStatusLabel, getCaseTypeLabel } from './cumplimientoLabels';
 import type { CumplimientoCase, CumplimientoCaseType } from '../../types';
 
 interface CumplimientoCaseListProps {
@@ -7,12 +9,12 @@ interface CumplimientoCaseListProps {
   loading: boolean;
   extracting: boolean;
   onSelectCase: (item: CumplimientoCase) => void;
-  onDeleteCase: (id: string) => Promise<void>;
+  onDeleteCase: (id: string) => Promise<boolean | void>;
   onCreateFromDocuments: (params: {
     files: File[];
     caseType: CumplimientoCaseType;
     isNewClient: boolean;
-  }) => Promise<void>;
+  }) => Promise<boolean | void>;
 }
 
 const CASE_TYPE_OPTIONS: Array<{ id: CumplimientoCaseType; label: string }> = [
@@ -35,6 +37,7 @@ export const CumplimientoCaseList: React.FC<CumplimientoCaseListProps> = ({
   const [caseType, setCaseType] = useState<CumplimientoCaseType>('CONTRATO');
   const [isNewClient, setIsNewClient] = useState(true);
   const [files, setFiles] = useState<File[]>([]);
+  const [caseToDelete, setCaseToDelete] = useState<CumplimientoCase | null>(null);
 
   const filtered = cases.filter((c) => {
     if (statusFilter !== 'ALL' && c.status !== statusFilter) return false;
@@ -47,9 +50,21 @@ export const CumplimientoCaseList: React.FC<CumplimientoCaseListProps> = ({
 
   const handleExtract = async () => {
     if (files.length === 0) return;
-    await onCreateFromDocuments({ files, caseType, isNewClient });
-    setFiles([]);
-    setShowNewForm(false);
+    try {
+      const result = await onCreateFromDocuments({ files, caseType, isNewClient });
+      if (result === false) return;
+      setFiles([]);
+      setShowNewForm(false);
+    } catch {
+      // Keep selected files and form open so the user can retry without re-picking
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!caseToDelete) return;
+    const id = caseToDelete.id;
+    setCaseToDelete(null);
+    await onDeleteCase(id);
   };
 
   return (
@@ -178,11 +193,11 @@ export const CumplimientoCaseList: React.FC<CumplimientoCaseListProps> = ({
           >
             <option value="ALL">Todos los estados</option>
             <option value="DRAFT">Borrador</option>
-            <option value="READY_TO_QUOTE">Listo para Cotizar</option>
+            <option value="READY_TO_QUOTE">Listo para cotizar</option>
             <option value="QUOTED">Cotizado</option>
             <option value="VALIDATED">Validado</option>
             <option value="ISSUED">Emitido</option>
-            <option value="MODIFICATION_PENDING">Otrosí Pendiente</option>
+            <option value="MODIFICATION_PENDING">Otrosí pendiente</option>
           </select>
         </div>
 
@@ -208,10 +223,10 @@ export const CumplimientoCaseList: React.FC<CumplimientoCaseListProps> = ({
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-xs font-bold text-slate-900">{item.title}</span>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
-                      {item.case_type}
+                      {getCaseTypeLabel(item.case_type)}
                     </span>
                     <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                      {item.status}
+                      {getCaseStatusLabel(item.status)}
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500 mt-0.5">
@@ -223,7 +238,7 @@ export const CumplimientoCaseList: React.FC<CumplimientoCaseListProps> = ({
                 <button
                   type="button"
                   aria-label="Eliminar caso"
-                  onClick={() => onDeleteCase(item.id)}
+                  onClick={() => setCaseToDelete(item)}
                   className="p-2 text-slate-400 hover:text-rose-600 cursor-pointer self-end sm:self-center"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -233,6 +248,21 @@ export const CumplimientoCaseList: React.FC<CumplimientoCaseListProps> = ({
           </div>
         )}
       </div>
+
+      <ConfirmModal
+        isOpen={caseToDelete !== null}
+        title="Eliminar caso de Cumplimiento"
+        message={
+          caseToDelete
+            ? `¿Está seguro de eliminar el caso "${caseToDelete.title}"? Esta acción no se puede deshacer.`
+            : ''
+        }
+        confirmLabel="Eliminar caso"
+        cancelLabel="Cancelar"
+        variant="danger"
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setCaseToDelete(null)}
+      />
     </div>
   );
 };

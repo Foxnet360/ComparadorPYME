@@ -21,6 +21,7 @@ import { hasDomainSpecificFile, loadDomainJson } from '../domainBundleLoader';
 import { parseColombianCurrency } from '../../utils/currencyParser';
 import { extractCanonicalInsurerName, isKnownCanonicalInsurer } from './insurerSanitizer';
 import { env } from '../../config/env';
+import logger from '../../config/logger';
 
 export const HEADER_SECTION_ID = 0;
 export const COVERAGE_SECTION_ID = 1;
@@ -1540,9 +1541,9 @@ export function getCategoryConfigsForDomain(domain: string = 'pyme'): CategoryCo
       }
     }
   } catch (err) {
-    console.warn(
-      `[MatrixTransformer] Dynamic taxonomy load failed for ${domain}, using PYME fallback`,
-      err
+    logger.warn(
+      { err, domain },
+      '[MatrixTransformer] Dynamic taxonomy load failed, using PYME fallback'
     );
   }
 

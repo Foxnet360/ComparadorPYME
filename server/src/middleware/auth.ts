@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { AuthenticationError } from '../errors';
 import { supabase, createSupabaseAnonClient, createSupabaseClient } from '../config/database';
+import logger from '../config/logger';
 
 interface JwtUserPayload {
   sub?: string;
@@ -197,7 +198,7 @@ export async function getPublicKeyForKid(kid: string): Promise<string | null> {
   try {
     const res = await fetch(`${supabaseUrl}/auth/v1/.well-known/jwks.json`);
     if (!res.ok) {
-      console.warn(`[auth] Failed to fetch JWKS from Supabase: ${res.statusText}`);
+      logger.warn({ statusText: res.statusText }, '[auth] Failed to fetch JWKS from Supabase');
       return null;
     }
     const data = (await res.json()) as { keys?: JwkKey[] };
@@ -214,14 +215,14 @@ export async function getPublicKeyForKid(kid: string): Promise<string | null> {
           const pem = pubKey.export({ type: 'spki', format: 'pem' }) as string;
           jwksCache.set(key.kid, pem);
         } catch (convErr) {
-          console.warn(`[auth] Error converting JWK key ${key.kid} to PEM:`, convErr);
+          logger.warn({ err: convErr, kid: key.kid }, '[auth] Error converting JWK key to PEM');
         }
       }
     }
     jwksLastFetched = now;
     return jwksCache.get(kid) || null;
   } catch (fetchErr) {
-    console.warn('[auth] Network error fetching JWKS:', fetchErr);
+    logger.warn({ err: fetchErr }, '[auth] Network error fetching JWKS');
     return null;
   }
 }
@@ -254,9 +255,9 @@ export async function verifyToken(token: string): Promise<AuthenticatedUser | nu
         return buildUserFromPayload(decoded);
       }
     } catch (esErr: unknown) {
-      const msg = esErr instanceof Error ? esErr.message : String(esErr);
-      console.warn(
-        `[auth] Local ES256 verification failed (${msg}), falling back to Supabase auth API`
+      logger.warn(
+        { err: esErr },
+        '[auth] Local ES256 verification failed, falling back to Supabase auth API'
       );
     }
   }
@@ -269,9 +270,9 @@ export async function verifyToken(token: string): Promise<AuthenticatedUser | nu
       }) as unknown as JwtUserPayload;
       return buildUserFromPayload(decoded);
     } catch (hsErr: unknown) {
-      const msg = hsErr instanceof Error ? hsErr.message : String(hsErr);
-      console.warn(
-        `[auth] Local HS256 verification failed (${msg}), falling back to Supabase auth API`
+      logger.warn(
+        { err: hsErr },
+        '[auth] Local HS256 verification failed, falling back to Supabase auth API'
       );
     }
   }
@@ -298,10 +299,10 @@ export async function verifyToken(token: string): Promise<AuthenticatedUser | nu
         return buildUserFromPayload(payload);
       }
       if (error) {
-        console.warn(`[auth] Supabase auth.getUser rejected token: ${error.message}`);
+        logger.warn({ err: error }, '[auth] Supabase auth.getUser rejected token');
       }
     } catch (sbErr: unknown) {
-      console.warn('[auth] Error contacting Supabase auth:', sbErr);
+      logger.warn({ err: sbErr }, '[auth] Error contacting Supabase auth');
     }
   }
 

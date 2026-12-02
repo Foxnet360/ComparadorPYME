@@ -133,6 +133,10 @@ export const embeddingService = {
             `⚠️ [Embedding Service] Attempt ${attempt}/${retries} failed: ${lastError.message}`
           );
 
+          if (lastError.message.includes('GEMINI_API_KEY is not set')) {
+            break;
+          }
+
           if (attempt < retries) {
             const delay = Math.min(1000 * Math.pow(2, attempt - 1), 5000);
             await new Promise((resolve) => setTimeout(resolve, delay));
@@ -234,6 +238,10 @@ export const embeddingService = {
             `⚠️ [Embedding Service] Batch attempt ${attempt}/${retries} failed: ${lastError.message}`
           );
 
+          if (lastError.message.includes('GEMINI_API_KEY is not set')) {
+            break;
+          }
+
           if (attempt < retries) {
             const delay = Math.min(1000 * Math.pow(2, attempt - 1), 5000);
             await new Promise((resolve) => setTimeout(resolve, delay));
@@ -246,6 +254,9 @@ export const embeddingService = {
           `❌ [Embedding Service] All batch attempts failed for batch ${i}:`,
           lastError
         );
+        if (lastError?.message.includes('GEMINI_API_KEY is not set')) {
+          continue;
+        }
         // Retry individual items as fallback
         for (let j = 0; j < batch.length; j++) {
           const item = batch[j]!;

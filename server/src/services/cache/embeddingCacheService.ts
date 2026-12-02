@@ -1,5 +1,6 @@
 import { supabase } from '../../config/database';
 import { env } from '../../config/env';
+import logger from '../../config/logger';
 
 const EMBEDDING_MODEL_NAME = env.GEMINI_EMBEDDING_MODEL || 'gemini-embedding-2';
 
@@ -98,7 +99,7 @@ export async function getCachedEmbedding(name: string): Promise<number[] | null>
     if (error) {
       if (error.code !== 'PGRST116') {
         // Not found is OK
-        console.warn(`⚠️ [EmbeddingCache] Supabase error: ${error.message}`);
+        logger.warn({ err: error }, '[EmbeddingCache] Supabase error');
       }
       return null;
     }
@@ -110,7 +111,7 @@ export async function getCachedEmbedding(name: string): Promise<number[] | null>
       return embedding;
     }
   } catch (err) {
-    console.warn(`⚠️ [EmbeddingCache] Supabase query failed: ${err}`);
+    logger.warn({ err }, '[EmbeddingCache] Supabase query failed');
   }
 
   return null;
@@ -140,10 +141,10 @@ export async function setCachedEmbedding(name: string, embedding: number[]): Pro
     );
 
     if (error) {
-      console.warn(`⚠️ [EmbeddingCache] Failed to store in Supabase: ${error.message}`);
+      logger.warn({ err: error }, '[EmbeddingCache] Failed to store in Supabase');
     }
   } catch (err) {
-    console.warn(`⚠️ [EmbeddingCache] Supabase upsert failed: ${err}`);
+    logger.warn({ err }, '[EmbeddingCache] Supabase upsert failed');
   }
 }
 
@@ -179,7 +180,7 @@ export async function getBatch(coverageNames: string[]): Promise<Map<string, num
       .eq('model', EMBEDDING_MODEL_NAME);
 
     if (error) {
-      console.warn(`⚠️ [EmbeddingCache] Batch Supabase error: ${error.message}`);
+      logger.warn({ err: error }, '[EmbeddingCache] Batch Supabase error');
       return result;
     }
 
@@ -191,7 +192,7 @@ export async function getBatch(coverageNames: string[]): Promise<Map<string, num
       }
     }
   } catch (err) {
-    console.warn(`⚠️ [EmbeddingCache] Batch query failed: ${err}`);
+    logger.warn({ err }, '[EmbeddingCache] Batch query failed');
   }
 
   return result;
@@ -224,10 +225,10 @@ export async function setBatch(coverageNames: string[], embeddings: number[][]):
       });
 
     if (error) {
-      console.warn(`⚠️ [EmbeddingCache] Batch store failed: ${error.message}`);
+      logger.warn({ err: error }, '[EmbeddingCache] Batch store failed');
     }
   } catch (err) {
-    console.warn(`⚠️ [EmbeddingCache] Batch upsert failed: ${err}`);
+    logger.warn({ err }, '[EmbeddingCache] Batch upsert failed');
   }
 }
 

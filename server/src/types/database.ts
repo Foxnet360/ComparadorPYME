@@ -1,3 +1,9 @@
+import type {
+  CumplimientoChecklistItem,
+  CumplimientoPrepolicyData,
+  CumplimientoValidationRecord,
+} from './cumplimientoCase';
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export interface Database {
@@ -762,6 +768,168 @@ export interface Database {
         };
         Relationships: [];
       };
+      cumplimiento_cases: {
+        Row: {
+          id: string;
+          user_id: string;
+          org_id: string | null;
+          client_id: string | null;
+          parent_case_id: string | null;
+          policy_id: string | null;
+          case_type: 'LICITACION' | 'CONTRATO' | 'OTROSI';
+          status:
+            | 'DRAFT'
+            | 'READY_TO_QUOTE'
+            | 'QUOTED'
+            | 'VALIDATED'
+            | 'ISSUED'
+            | 'MODIFICATION_PENDING'
+            | 'CLOSED';
+          title: string;
+          legal_regime: 'ESTATAL_LEY_80' | 'PARTICULAR' | 'REGIMEN_ESPECIAL' | null;
+          contract_type: string | null;
+          contract_number: string | null;
+          contractor_name: string | null;
+          contractor_nit: string | null;
+          entity_name: string | null;
+          entity_nit: string | null;
+          contract_value: number | null;
+          governing_document_names: string[];
+          prepolicy_data: CumplimientoPrepolicyData;
+          checklist_data: CumplimientoChecklistItem[];
+          validation_history: CumplimientoValidationRecord[];
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          org_id?: string | null;
+          client_id?: string | null;
+          parent_case_id?: string | null;
+          policy_id?: string | null;
+          case_type: 'LICITACION' | 'CONTRATO' | 'OTROSI';
+          status?:
+            | 'DRAFT'
+            | 'READY_TO_QUOTE'
+            | 'QUOTED'
+            | 'VALIDATED'
+            | 'ISSUED'
+            | 'MODIFICATION_PENDING'
+            | 'CLOSED';
+          title: string;
+          legal_regime?: 'ESTATAL_LEY_80' | 'PARTICULAR' | 'REGIMEN_ESPECIAL' | null;
+          contract_type?: string | null;
+          contract_number?: string | null;
+          contractor_name?: string | null;
+          contractor_nit?: string | null;
+          entity_name?: string | null;
+          entity_nit?: string | null;
+          contract_value?: number | null;
+          governing_document_names?: string[];
+          prepolicy_data?: CumplimientoPrepolicyData;
+          checklist_data?: CumplimientoChecklistItem[];
+          validation_history?: CumplimientoValidationRecord[];
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          org_id?: string | null;
+          client_id?: string | null;
+          parent_case_id?: string | null;
+          policy_id?: string | null;
+          case_type?: 'LICITACION' | 'CONTRATO' | 'OTROSI';
+          status?:
+            | 'DRAFT'
+            | 'READY_TO_QUOTE'
+            | 'QUOTED'
+            | 'VALIDATED'
+            | 'ISSUED'
+            | 'MODIFICATION_PENDING'
+            | 'CLOSED';
+          title?: string;
+          legal_regime?: 'ESTATAL_LEY_80' | 'PARTICULAR' | 'REGIMEN_ESPECIAL' | null;
+          contract_type?: string | null;
+          contract_number?: string | null;
+          contractor_name?: string | null;
+          contractor_nit?: string | null;
+          entity_name?: string | null;
+          entity_nit?: string | null;
+          contract_value?: number | null;
+          governing_document_names?: string[];
+          prepolicy_data?: CumplimientoPrepolicyData;
+          checklist_data?: CumplimientoChecklistItem[];
+          validation_history?: CumplimientoValidationRecord[];
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      client_shares: {
+        Row: {
+          id: string;
+          client_id: string;
+          org_id: string;
+          shared_with_user_id: string;
+          shared_by_user_id: string;
+          permission: 'view' | 'edit';
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          org_id: string;
+          shared_with_user_id: string;
+          shared_by_user_id: string;
+          permission?: 'view' | 'edit';
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          org_id?: string;
+          shared_with_user_id?: string;
+          shared_by_user_id?: string;
+          permission?: 'view' | 'edit';
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      webhook_subscriptions: {
+        Row: {
+          id: string;
+          user_id: string;
+          org_id: string | null;
+          url: string;
+          events: string[];
+          signing_secret: string;
+          is_active: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          org_id?: string | null;
+          url: string;
+          events?: string[];
+          signing_secret: string;
+          is_active?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          org_id?: string | null;
+          url?: string;
+          events?: string[];
+          signing_secret?: string;
+          is_active?: boolean;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -875,6 +1043,9 @@ export interface Database {
       get_executive_analytics_summary: {
         Args: {
           p_timeframe_days?: number;
+          p_caller_id?: string | null;
+          p_caller_role?: string | null;
+          p_caller_org_id?: string | null;
         };
         Returns: Json;
       };

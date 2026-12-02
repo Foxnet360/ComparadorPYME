@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
 import { AlertOctagon, CheckCircle2, Copy, FileCheck2, Loader2, Upload } from 'lucide-react';
 import { ClauseSelector } from '../ClauseSelector';
+import {
+  formatCop,
+  getFieldCheckStatusLabel,
+  getValidationOverallStatusLabel,
+  getValidationTargetLabel,
+} from './cumplimientoLabels';
 import type {
   CumplimientoCase,
   CumplimientoValidationRecord,
@@ -11,11 +17,12 @@ import { InsuranceDomain } from '../../types';
 interface CumplimientoValidationTabProps {
   caseRecord: CumplimientoCase;
   isValidating: boolean;
+  hasUnsavedChanges?: boolean;
   onValidate: (params: {
     files: File[];
     validationTarget: CumplimientoValidationTarget;
     clauseIds: string[];
-  }) => Promise<void>;
+  }) => Promise<boolean | void>;
 }
 
 const TARGET_OPTIONS: Array<{ id: CumplimientoValidationTarget; label: string }> = [
@@ -24,18 +31,10 @@ const TARGET_OPTIONS: Array<{ id: CumplimientoValidationTarget; label: string }>
   { id: 'ANEXO_MODIFICACION', label: 'Anexo Modificatorio / Otrosí' },
 ];
 
-function formatCop(value: number | null | undefined): string {
-  if (typeof value !== 'number' || Number.isNaN(value)) return '—';
-  return new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'COP',
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
 export const CumplimientoValidationTab: React.FC<CumplimientoValidationTabProps> = ({
   caseRecord,
   isValidating,
+  hasUnsavedChanges = false,
   onValidate,
 }) => {
   const [files, setFiles] = useState<File[]>([]);
@@ -55,8 +54,13 @@ export const CumplimientoValidationTab: React.FC<CumplimientoValidationTabProps>
 
   const handleSubmit = async () => {
     if (files.length === 0) return;
-    await onValidate({ files, validationTarget: target, clauseIds });
-    setFiles([]);
+    try {
+      const result = await onValidate({ files, validationTarget: target, clauseIds });
+      if (result === false) return;
+      setFiles([]);
+    } catch {
+      // Preserve selected files on validation error
+    }
   };
 
   const handleCopyCorrections = async (record: CumplimientoValidationRecord) => {
@@ -121,7 +125,14 @@ export const CumplimientoValidationTab: React.FC<CumplimientoValidationTabProps>
           />
         </div>
 
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {hasUnsavedChanges ? (
+            <span className="text-xs text-amber-700 font-medium">
+              Los cambios pendientes en la Pre-póliza se guardarán automáticamente antes de validar.
+            </span>
+          ) : (
+            <span />
+          )}
           <button
             type="button"
             disabled={files.length === 0 || isValidating}
@@ -150,7 +161,8 @@ export const CumplimientoValidationTab: React.FC<CumplimientoValidationTabProps>
               <div>
                 <h5 className="text-sm font-bold text-slate-900">{latest.summary}</h5>
                 <p className="text-[11px] text-slate-500">
-                  {latest.validationTarget} · {new Date(latest.validatedAt).toLocaleString('es-CO')}
+                  {getValidationTargetLabel(latest.validationTarget)} ·{' '}
+                  {new Date(latest.validatedAt).toLocaleString('es-CO')}
                 </p>
               </div>
             </div>
@@ -201,7 +213,7 @@ export const CumplimientoValidationTab: React.FC<CumplimientoValidationTabProps>
                                 : 'bg-rose-100 text-rose-800'
                           }`}
                         >
-                          {row.overallStatus}
+                          {getValidationOverallStatusLabel(row.overallStatus)}
                         </span>
                       </td>
                     </tr>
@@ -239,7 +251,7 @@ export const CumplimientoValidationTab: React.FC<CumplimientoValidationTabProps>
                               : 'bg-amber-100 text-amber-800'
                         }`}
                       >
-                        {chk.status === 'MATCH' ? 'COINCIDE' : chk.status}
+                        {getFieldCheckStatusLabel(chk.status)}
                       </span>
                     </td>
                   </tr>

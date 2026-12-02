@@ -28,6 +28,7 @@ import {
 } from './templateHintMeasurement';
 
 import { CACHE_SCHEMA_VERSION, env } from '../../config/env';
+import logger from '../../config/logger';
 
 export class UnifiedComparisonError extends Error {
   constructor(
@@ -160,11 +161,16 @@ export class UnifiedComparisonEngine {
     const templateHintsEnabled = granularEnabled && (options?.templateHintsEnabled ?? false);
     const domain: InsuranceDomain = options?.domain ?? 'pyme';
 
-    console.log(
-      `🔍 [UnifiedComparison] Starting comparison for ${pdfPaths.length} quotes [${correlationId}] domain=${domain}`
-    );
-    console.log(
-      `🚩 [UnifiedComparison] granularComparisonSchema=${granularEnabled} graphEnabled=${graphEnabled} templateHintsEnabled=${templateHintsEnabled} [${correlationId}]`
+    logger.info(
+      {
+        correlationId,
+        quoteCount: pdfPaths.length,
+        domain,
+        granularEnabled,
+        graphEnabled,
+        templateHintsEnabled,
+      },
+      '[UnifiedComparison] Starting comparison'
     );
 
     // Check cache first
@@ -179,15 +185,16 @@ export class UnifiedComparisonEngine {
     try {
       const cached = await getCachedUnifiedResult<FlatComparisonResult>(fileHash);
       if (cached) {
-        console.log(
-          `✅ [UnifiedComparison] Cache hit for hash ${fileHash.substring(0, 8)}... [${correlationId}]`
+        logger.info(
+          { correlationId, hashPrefix: fileHash.substring(0, 8) },
+          '[UnifiedComparison] Cache hit'
         );
         cached.metadata.processingTimeMs = Date.now() - startTime;
         cached.metadata.fromCache = true;
         return cached;
       }
     } catch (error) {
-      console.warn(`⚠️ [UnifiedComparison] Cache check failed [${correlationId}]:`, error);
+      logger.warn({ err: error, correlationId }, '[UnifiedComparison] Cache check failed');
     }
 
     try {
@@ -198,15 +205,17 @@ export class UnifiedComparisonEngine {
         const matchResult = await this.matchTemplates(pdfPaths, correlationId, domain);
         templateAddons = matchResult.addons;
         matchedInsurers = matchResult.insurers;
-        console.log(
-          `🧩 [UnifiedComparison] Template hints active: ${matchedInsurers.length} insurer(s) matched [${correlationId}]`
+        logger.info(
+          { correlationId, matchedCount: matchedInsurers.length },
+          '[UnifiedComparison] Template hints active'
         );
       }
 
       // 2. Upload PDFs to Gemini
       uploadedFiles = await this.uploadFiles(pdfPaths);
-      console.log(
-        `📤 [UnifiedComparison] Uploaded ${uploadedFiles.length} files [${correlationId}]`
+      logger.info(
+        { correlationId, uploadedCount: uploadedFiles.length },
+        '[UnifiedComparison] Uploaded files'
       );
 
       // 3. Build prompt
@@ -261,26 +270,28 @@ export class UnifiedComparisonEngine {
       // 8. Cache the result
       try {
         await setCachedUnifiedResult<FlatComparisonResult>(fileHash, parsedResult);
-        console.log(
-          `💾 [UnifiedComparison] Cached result for hash ${fileHash.substring(0, 8)}... [${correlationId}]`
+        logger.info(
+          { correlationId, hashPrefix: fileHash.substring(0, 8) },
+          '[UnifiedComparison] Cached result'
         );
       } catch (error) {
-        console.warn(`⚠️ [UnifiedComparison] Failed to cache result [${correlationId}]:`, error);
+        logger.warn({ err: error, correlationId }, '[UnifiedComparison] Failed to cache result');
       }
 
-      console.log(
-        `✅ [UnifiedComparison] Completed in ${parsedResult.metadata.processingTimeMs}ms [${correlationId}]`
-      );
-      console.log(
-        `📊 [UnifiedComparison] Insurers: ${parsedResult.insurers.length}, Rows: ${parsedResult.rows.length}, Warnings: ${parsedResult.warnings.length} [${correlationId}]`
+      logger.info(
+        {
+          correlationId,
+          processingTimeMs: parsedResult.metadata.processingTimeMs,
+          insurersCount: parsedResult.insurers.length,
+          rowsCount: parsedResult.rows.length,
+          warningsCount: parsedResult.warnings.length,
+        },
+        '[UnifiedComparison] Completed'
       );
 
       return parsedResult;
     } catch (error) {
-      console.error(
-        `❌ [UnifiedComparison] Failed [${correlationId}]:`,
-        error instanceof Error ? error.message : String(error)
-      );
+      logger.error({ err: error, correlationId }, '[UnifiedComparison] Failed');
       if (error instanceof UnifiedComparisonError) {
         throw error;
       }
@@ -292,18 +303,22 @@ export class UnifiedComparisonEngine {
     } finally {
       // Clean up files in Gemini File API
       if (uploadedFiles.length > 0) {
-        console.log(
-          `🗑️ [UnifiedComparison] Cleaning up ${uploadedFiles.length} files from Gemini File API... [${correlationId}]`
+        logger.info(
+          { correlationId, count: uploadedFiles.length },
+          '[UnifiedComparison] Cleaning up files from Gemini File API'
         );
         const ai = getGenAI();
         for (const file of uploadedFiles) {
           try {
             await ai.files.delete({ name: file.name ?? '' });
-            console.log(`   Deleted: ${file.name ?? 'unknown'} (${file.displayName ?? 'unnamed'})`);
+            logger.debug(
+              { name: file.name ?? 'unknown', displayName: file.displayName ?? 'unnamed' },
+              '[UnifiedComparison] Deleted Gemini file'
+            );
           } catch (deleteError) {
-            console.warn(
-              `   ⚠️ Failed to delete file ${file.name ?? 'unknown'} from Gemini API:`,
-              deleteError instanceof Error ? deleteError.message : String(deleteError)
+            logger.warn(
+              { err: deleteError, name: file.name ?? 'unknown' },
+              '[UnifiedComparison] Failed to delete file from Gemini API'
             );
           }
         }
@@ -335,9 +350,9 @@ export class UnifiedComparisonEngine {
         text = extraction.text;
         pages = extraction.pageTextItems;
       } catch (error) {
-        console.warn(
-          `⚠️ [UnifiedComparison] Failed to extract PDF text for template matching ${path} [${correlationId}]:`,
-          error instanceof Error ? error.message : String(error)
+        logger.warn(
+          { err: error, path, correlationId },
+          '[UnifiedComparison] Failed to extract PDF text for template matching'
         );
         continue;
       }
@@ -360,8 +375,9 @@ export class UnifiedComparisonEngine {
 
         const disableCheck = await this.deps.measurementHarness.shouldDisable(normalizedInsurer);
         if (disableCheck.disabled) {
-          console.log(
-            `🚫 [UnifiedComparison] Template hints disabled for ${normalizedInsurer} (${disableCheck.reason}) [${correlationId}]`
+          logger.info(
+            { correlationId, insurer: normalizedInsurer, reason: disableCheck.reason },
+            '[UnifiedComparison] Template hints disabled'
           );
           continue;
         }
@@ -369,9 +385,9 @@ export class UnifiedComparisonEngine {
         addons.push(`${match.insurer}:\n${match.promptAddon}`);
         insurers.push(normalizedInsurer);
       } catch (error) {
-        console.warn(
-          `⚠️ [UnifiedComparison] Template matching failed for ${path} [${correlationId}]:`,
-          error instanceof Error ? error.message : String(error)
+        logger.warn(
+          { err: error, path, correlationId },
+          '[UnifiedComparison] Template matching failed'
         );
       }
     }
@@ -398,8 +414,9 @@ export class UnifiedComparisonEngine {
     const correlationId = `deep-${Date.now()}`;
     let uploadedClauses: GeminiFile[] = [];
 
-    console.log(
-      `🔍 [DeepMode] Starting clause validation for ${clausePaths.length} clauses [${correlationId}]`
+    logger.info(
+      { correlationId, clauseCount: clausePaths.length },
+      '[DeepMode] Starting clause validation'
     );
 
     try {
@@ -420,31 +437,32 @@ export class UnifiedComparisonEngine {
       // Apply validations to original comparison
       const enrichedComparison = this.applyValidations(comparison, validationResult);
 
-      console.log(`✅ [DeepMode] Completed [${correlationId}]`);
+      logger.info({ correlationId }, '[DeepMode] Completed');
       return enrichedComparison;
     } catch (error) {
-      console.error(
-        `❌ [DeepMode] Failed [${correlationId}]:`,
-        error instanceof Error ? error.message : String(error)
-      );
+      logger.error({ err: error, correlationId }, '[DeepMode] Failed');
       throw new Error(
         `Deep mode validation failed: ${error instanceof Error ? error.message : String(error)}`
       );
     } finally {
       // Clean up files in Gemini File API
       if (uploadedClauses.length > 0) {
-        console.log(
-          `🗑️ [DeepMode] Cleaning up ${uploadedClauses.length} files from Gemini File API... [${correlationId}]`
+        logger.info(
+          { correlationId, count: uploadedClauses.length },
+          '[DeepMode] Cleaning up files from Gemini File API'
         );
         const ai = getGenAI();
         for (const file of uploadedClauses) {
           try {
             await ai.files.delete({ name: file.name ?? '' });
-            console.log(`   Deleted: ${file.name ?? 'unknown'} (${file.displayName ?? 'unnamed'})`);
+            logger.debug(
+              { name: file.name ?? 'unknown', displayName: file.displayName ?? 'unnamed' },
+              '[DeepMode] Deleted Gemini file'
+            );
           } catch (deleteError) {
-            console.warn(
-              `   ⚠️ Failed to delete file ${file.name ?? 'unknown'} from Gemini API:`,
-              deleteError instanceof Error ? deleteError.message : String(deleteError)
+            logger.warn(
+              { err: deleteError, name: file.name ?? 'unknown' },
+              '[DeepMode] Failed to delete file from Gemini API'
             );
           }
         }
@@ -483,10 +501,7 @@ export class UnifiedComparisonEngine {
 
           return file;
         } catch (error) {
-          console.error(
-            `❌ [UnifiedComparison] Failed to upload ${filePath}:`,
-            error instanceof Error ? error.message : String(error)
-          );
+          logger.error({ err: error, filePath }, '[UnifiedComparison] Failed to upload file');
           throw error;
         }
       })
@@ -514,9 +529,9 @@ export class UnifiedComparisonEngine {
       { text: prompt },
     ];
 
-    console.log(`🤖 [UnifiedComparison] Calling Gemini ${this.config.model} [${correlationId}]`);
-    console.log(
-      `🤖 [UnifiedComparison] Thinking level: ${this.config.thinkingLevel} [${correlationId}]`
+    logger.info(
+      { correlationId, model: this.config.model, thinkingLevel: this.config.thinkingLevel },
+      '[UnifiedComparison] Calling Gemini'
     );
 
     try {
@@ -564,13 +579,10 @@ export class UnifiedComparisonEngine {
             ? (usage?.promptTokenCount ?? 0) + (usage?.candidatesTokenCount ?? 0)
             : undefined;
 
-      console.log(`✅ [UnifiedComparison] Gemini response received [${correlationId}]`);
+      logger.info({ correlationId }, '[UnifiedComparison] Gemini response received');
       return { text: result.text, usageTokens };
     } catch (error) {
-      console.error(
-        `❌ [UnifiedComparison] Gemini call failed [${correlationId}]:`,
-        error instanceof Error ? error.message : String(error)
-      );
+      logger.error({ err: error, correlationId }, '[UnifiedComparison] Gemini call failed');
       throw error;
     }
   }
@@ -610,9 +622,14 @@ export class UnifiedComparisonEngine {
         return parsedResult;
       } catch (error) {
         lastError = error instanceof Error ? error.message : String(error);
-        console.warn(
-          `⚠️ [UnifiedComparison] ${granularEnabled ? 'Granular' : 'Flat'} parse failed (attempt ${retries + 1}) [${correlationId}]:`,
-          lastError
+        logger.warn(
+          {
+            correlationId,
+            attempt: retries + 1,
+            schema: granularEnabled ? 'Granular' : 'Flat',
+            error: lastError,
+          },
+          '[UnifiedComparison] Parse failed'
         );
 
         if (retries < this.config.maxRetries) {
@@ -626,8 +643,9 @@ export class UnifiedComparisonEngine {
                 lastError || 'Unknown error'
               );
 
-          console.log(
-            `🔄 [UnifiedComparison] Retrying with ${granularEnabled ? 'v2' : 'v1'} correction prompt... [${correlationId}]`
+          logger.info(
+            { correlationId, version: granularEnabled ? 'v2' : 'v1' },
+            '[UnifiedComparison] Retrying with correction prompt'
           );
 
           const retryContents = [

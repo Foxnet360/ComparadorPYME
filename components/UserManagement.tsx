@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { UserRole, Ally } from '../types';
+import { UserRole, UserProfile, Ally } from '../types';
 import { organizationService } from '../services/organizationService';
 import { CommercialPolicies } from '../src/data/commercialPolicies';
 import { UserInviteModal } from './users/UserInviteModal';
@@ -32,9 +32,15 @@ interface ManagedUser {
 }
 
 interface UserManagementProps {
-  currentUserRole?: UserRole;
+  currentUserRole?: UserProfile['role'];
   currentAllyId?: string;
   onClose?: () => void;
+}
+
+function normalizeUserRole(role?: UserProfile['role']): UserRole {
+  if (role === 'super_admin') return 'super_admin';
+  if (role === 'ally_admin' || role === 'ADMIN') return 'ally_admin';
+  return 'ally_technical';
 }
 
 export const UserManagement: React.FC<UserManagementProps> = ({
@@ -42,6 +48,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
   currentAllyId = '',
   onClose,
 }) => {
+  const normalizedRole = normalizeUserRole(currentUserRole);
   const [activeTab, setActiveTab] = useState<'USERS' | 'ALLIES'>('USERS');
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoadingData, setIsLoadingData] = useState(true);
@@ -80,7 +87,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
 
         // If ally_admin and currentAllyId is legacy or missing, resolve from backend
         if (
-          currentUserRole === 'ally_admin' &&
+          normalizedRole === 'ally_admin' &&
           (!currentAllyId || currentAllyId === 'ally-100' || currentAllyId.length !== 36)
         ) {
           const currentOrgRes = await organizationService.getCurrentOrganization();
@@ -132,17 +139,17 @@ export const UserManagement: React.FC<UserManagementProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [currentUserRole, currentAllyId]);
+  }, [normalizedRole, currentAllyId]);
 
   // Filter users based on RBAC level
   const effectiveAllyId =
     defaultAllyId && defaultAllyId.length === 36 ? defaultAllyId : currentAllyId;
   const visibleUsers = usersList
     .filter((u) => {
-      if (currentUserRole === 'super_admin') {
+      if (normalizedRole === 'super_admin') {
         return true;
       }
-      if (currentUserRole === 'ally_admin') {
+      if (normalizedRole === 'ally_admin') {
         return u.allyId === effectiveAllyId || u.allyId === currentAllyId;
       }
       return false; // ally_technical or unprivileged role sees no admin users
@@ -274,7 +281,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
 
   const handleDeleteUser = (user: ManagedUser) => {
     const actionLabel =
-      currentUserRole === 'super_admin' ? 'eliminar del sistema' : 'desvincular de su equipo';
+      normalizedRole === 'super_admin' ? 'eliminar del sistema' : 'desvincular de su equipo';
     setPendingConfirm({
       title: 'Confirmar eliminación de usuario',
       message: `¿Está seguro de ${actionLabel} al usuario "${user.name}" (${user.email})?`,
@@ -304,37 +311,34 @@ export const UserManagement: React.FC<UserManagementProps> = ({
     contactPhone?: string;
   }) => {
     setFeedback(null);
-    let createdAlly: Ally | null = null;
     try {
-      createdAlly = await organizationService.createOrganization({
+      const createdAlly = await organizationService.createOrganization({
         name: allyData.name.trim(),
         nit: allyData.nit?.trim() || undefined,
         contact_email: allyData.contactEmail?.trim() || undefined,
         phone: allyData.contactPhone?.trim() || undefined,
       });
+      if (!createdAlly) {
+        setFeedback({
+          type: 'error',
+          message: 'No se pudo registrar la correduría aliada en el servidor.',
+        });
+        return;
+      }
+      setAlliesList((prev) => [...prev, createdAlly]);
       setFeedback({
         type: 'success',
         message: `Correduría aliada "${allyData.name}" registrada exitosamente.`,
       });
     } catch (err: unknown) {
-      console.warn('Could not persist organization to backend, updating local state', err);
       setFeedback({
         type: 'error',
-        message: err instanceof Error ? err.message : 'Error al persistir correduría aliada',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'No se pudo registrar la correduría aliada en el servidor.',
       });
     }
-
-    const newAlly: Ally = createdAlly || {
-      id: `ally-${Date.now()}`,
-      name: allyData.name.trim(),
-      nit: allyData.nit?.trim() || '900.000.000-0',
-      contact_email: allyData.contactEmail?.trim() || undefined,
-      phone: allyData.contactPhone?.trim() || undefined,
-      status: 'ACTIVE',
-      createdAt: new Date().toISOString().split('T')[0],
-    };
-
-    setAlliesList([...alliesList, newAlly]);
   };
 
   const handleOpenEditAlly = (ally: Ally) => {
@@ -436,13 +440,13 @@ export const UserManagement: React.FC<UserManagementProps> = ({
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto pb-12">
+    <div className="space-y-6 transition-opacity duration-300 max-w-7xl mx-auto pb-12">
       {/* Header & Controls */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
         <div>
           <div className="flex items-center space-x-3">
             <h2 className="text-2xl font-bold text-slate-900">
-              {currentUserRole === 'super_admin'
+              {normalizedRole === 'super_admin'
                 ? 'Gestión Global de Usuarios y Aliados'
                 : 'Gestión del Equipo Técnico'}
             </h2>
@@ -451,17 +455,18 @@ export const UserManagement: React.FC<UserManagementProps> = ({
             </span>
           </div>
           <p className="text-slate-500 text-sm mt-1">
-            {currentUserRole === 'super_admin'
+            {normalizedRole === 'super_admin'
               ? 'Administre usuarios globales, roles y corredurías asociadas en la plataforma'
               : 'Administre los analistas técnicos pertenecientes a su correduría'}
           </p>
         </div>
 
         <div className="flex items-center space-x-2">
-          {currentUserRole === 'super_admin' && (
+          {normalizedRole === 'super_admin' && (
             <button
+              type="button"
               onClick={() => setShowAllyModal(true)}
-              className="px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800 transition-colors flex items-center space-x-2 shadow-xs"
+              className="px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800 transition-colors flex items-center space-x-2 shadow-sm"
             >
               <Building2 size={16} />
               <span>+ Nuevo Aliado</span>
@@ -469,8 +474,9 @@ export const UserManagement: React.FC<UserManagementProps> = ({
           )}
 
           <button
+            type="button"
             onClick={() => setShowAddModal(true)}
-            className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold hover:bg-indigo-700 transition-colors flex items-center space-x-2 shadow-xs"
+            className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold hover:bg-indigo-700 transition-colors flex items-center space-x-2 shadow-sm"
           >
             <UserPlus size={16} />
             <span>+ Crear Usuario</span>
@@ -478,7 +484,9 @@ export const UserManagement: React.FC<UserManagementProps> = ({
 
           {onClose && (
             <button
+              type="button"
               onClick={onClose}
+              aria-label="Cerrar gestión de usuarios"
               className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl"
             >
               <X size={20} />
@@ -490,6 +498,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
       {/* Feedback Banner */}
       {feedback && (
         <div
+          role={feedback.type === 'error' ? 'alert' : 'status'}
           className={`p-4 rounded-xl text-xs font-medium flex items-center justify-between transition-all ${
             feedback.type === 'success'
               ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
@@ -505,7 +514,9 @@ export const UserManagement: React.FC<UserManagementProps> = ({
             <span>{feedback.message}</span>
           </div>
           <button
+            type="button"
             onClick={() => setFeedback(null)}
+            aria-label="Cerrar mensaje"
             className="text-slate-400 hover:text-slate-700 ml-4"
           >
             <X size={14} />
@@ -515,21 +526,23 @@ export const UserManagement: React.FC<UserManagementProps> = ({
 
       {/* Tabs & Search Bar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-        {currentUserRole === 'super_admin' ? (
+        {normalizedRole === 'super_admin' ? (
           <div className="flex space-x-2 bg-slate-100 p-1 rounded-xl">
             <button
+              type="button"
               onClick={() => setActiveTab('USERS')}
               className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center space-x-2 ${
-                activeTab === 'USERS' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-600'
+                activeTab === 'USERS' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600'
               }`}
             >
               <Users size={16} />
               <span>Usuarios del Sistema ({usersList.length})</span>
             </button>
             <button
+              type="button"
               onClick={() => setActiveTab('ALLIES')}
               className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center space-x-2 ${
-                activeTab === 'ALLIES' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-600'
+                activeTab === 'ALLIES' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600'
               }`}
             >
               <Building2 size={16} />
@@ -594,14 +607,14 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                           className={`px-2.5 py-1 rounded-full text-xs font-bold ${
                             user.role === 'super_admin'
                               ? 'bg-purple-100 text-purple-700'
-                              : user.role === 'ally_admin'
+                              : normalizeUserRole(user.role) === 'ally_admin'
                                 ? 'bg-blue-100 text-blue-700'
                                 : 'bg-emerald-100 text-emerald-700'
                           }`}
                         >
                           {user.role === 'super_admin'
                             ? 'Super Admin'
-                            : user.role === 'ally_admin'
+                            : normalizeUserRole(user.role) === 'ally_admin'
                               ? 'Admin Aliado'
                               : 'Técnico Analista'}
                         </span>
@@ -628,14 +641,17 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                       <td className="px-6 py-4 text-right">
                         <div className="flex items-center justify-end space-x-2">
                           <button
+                            type="button"
                             onClick={() => handleOpenEditUser(user)}
                             className="p-1.5 text-indigo-600 hover:text-indigo-900 hover:bg-indigo-50 rounded-lg transition-colors"
                             title="Editar usuario"
+                            aria-label="Editar usuario"
                           >
                             <Edit2 size={16} />
                           </button>
 
                           <button
+                            type="button"
                             onClick={() => handleToggleUserStatus(user)}
                             className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors ${
                               user.status === 'ACTIVE'
@@ -650,9 +666,11 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                           </button>
 
                           <button
+                            type="button"
                             onClick={() => handleDeleteUser(user)}
                             className="p-1.5 text-rose-600 hover:text-rose-900 hover:bg-rose-50 rounded-lg transition-colors"
                             title="Eliminar usuario"
+                            aria-label="Eliminar usuario"
                           >
                             <Trash2 size={16} />
                           </button>
@@ -668,7 +686,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
       )}
 
       {/* VIEW: ALLIES TABLE (Super Admin) */}
-      {activeTab === 'ALLIES' && currentUserRole === 'super_admin' && (
+      {activeTab === 'ALLIES' && normalizedRole === 'super_admin' && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           {isLoadingData ? (
             <div className="p-12 text-center text-slate-400 text-sm">
@@ -767,7 +785,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
       <UserInviteModal
         isOpen={showAddModal}
         onClose={() => setShowAddModal(false)}
-        currentUserRole={currentUserRole}
+        currentUserRole={normalizedRole}
         alliesList={alliesList}
         defaultAllyId={defaultAllyId}
         onInvite={handleInviteUser}
@@ -798,7 +816,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
           setShowEditUserModal(false);
           setEditingUser(null);
         }}
-        currentUserRole={currentUserRole}
+        currentUserRole={normalizedRole}
         alliesList={alliesList}
         user={editingUser}
         onUpdate={handleUpdateUser}

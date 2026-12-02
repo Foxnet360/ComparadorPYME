@@ -1,4 +1,5 @@
 import Redis from 'ioredis';
+import logger from '../../config/logger';
 import type { CoverageMapping } from '../coverageOntology';
 import type { DeductibleStructure } from '../../schemas/extractionSchemas';
 import type { UnifiedComparisonResult } from '../../types/unifiedComparison';
@@ -27,11 +28,11 @@ let errorSuppressedUntil = 0;
 redis.on('error', (err) => {
   const now = Date.now();
   if (!errorLogged) {
-    console.warn(`⚠️  [Redis] Connection error (suppressing for 60s): ${err.message}`);
+    logger.warn({ err }, '[Redis] Connection error (suppressing for 60s)');
     errorLogged = true;
     errorSuppressedUntil = now + 60000;
   } else if (now > errorSuppressedUntil) {
-    console.warn(`⚠️  [Redis] Still unavailable, suppressing for another 60s`);
+    logger.warn('[Redis] Still unavailable, suppressing for another 60s');
     errorSuppressedUntil = now + 60000;
   }
   // Do NOT throw or crash
@@ -53,9 +54,9 @@ async function checkRedisAvailability(): Promise<boolean> {
 (async () => {
   redisAvailable = await checkRedisAvailability();
   if (redisAvailable) {
-    console.log('✅ [Redis] Connected and available');
+    logger.info('[Redis] Connected and available');
   } else {
-    console.log('⚠️  [Redis] Unavailable - using in-memory cache fallback');
+    logger.warn('[Redis] Unavailable - using in-memory cache fallback');
   }
 })();
 
@@ -64,9 +65,9 @@ let healthCheckInterval: ReturnType<typeof setInterval> | null = setInterval(asy
   const wasAvailable = redisAvailable;
   redisAvailable = await checkRedisAvailability();
   if (!wasAvailable && redisAvailable) {
-    console.log('✅ [Redis] Recovered - switching to Redis cache');
+    logger.info('[Redis] Recovered - switching to Redis cache');
   } else if (wasAvailable && !redisAvailable) {
-    console.log('⚠️  [Redis] Lost connection - switching to in-memory cache');
+    logger.warn('[Redis] Lost connection - switching to in-memory cache');
   }
 }, 60000);
 healthCheckInterval.unref?.();
@@ -213,7 +214,7 @@ class MemoryCache {
     if (oldestKey) {
       this.cache.delete(oldestKey);
       this.accessOrder.delete(oldestKey);
-      console.warn(`⚠️  [MemoryCache] Evicted LRU entry: ${oldestKey}`);
+      logger.warn({ key: oldestKey }, '[MemoryCache] Evicted LRU entry');
     }
   }
 
@@ -240,7 +241,7 @@ class MemoryCache {
       }
     }
     if (cleaned > 0) {
-      console.log(`🧹 [MemoryCache] Cleaned ${cleaned} expired entries`);
+      logger.info({ cleaned }, '[MemoryCache] Cleaned expired entries');
     }
   }
 

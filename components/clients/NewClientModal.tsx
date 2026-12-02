@@ -299,8 +299,8 @@ export const NewClientModal: React.FC<NewClientModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto py-6">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl mx-4 overflow-hidden animate-in zoom-in-95 duration-200 my-auto">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm transition-opacity duration-200 overflow-y-auto py-6">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl mx-4 overflow-hidden transition-all duration-200 my-auto">
         <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
           <div>
             <h3 className="font-bold text-lg text-slate-800">
@@ -311,10 +311,15 @@ export const NewClientModal: React.FC<NewClientModalProps> = ({
                   : 'Registrar Nuevo Cliente'}
             </h3>
             <p className="text-xs text-slate-500">
-              Ingresá la información del cliente, geolocalización y datos físicos del inmueble.
+              Ingrese la información del cliente, geolocalización y datos físicos del inmueble.
             </p>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar modal"
+            className="text-slate-400 hover:text-slate-600 p-1"
+          >
             <X size={20} />
           </button>
         </div>
@@ -461,7 +466,11 @@ export const NewClientModal: React.FC<NewClientModalProps> = ({
                   value={newClient.department || 'Bogotá D.C.'}
                   onChange={(e) => handleDepartmentChange(e.target.value)}
                 >
-                  {(geoCatalog?.COLOMBIA_DEPARTMENTS ?? [{ code: '11', name: 'Bogotá D.C.', municipalities: [] }]).map((d) => (
+                  {(
+                    geoCatalog?.COLOMBIA_DEPARTMENTS ?? [
+                      { code: '11', name: 'Bogotá D.C.', municipalities: [] },
+                    ]
+                  ).map((d) => (
                     <option key={d.code} value={d.name}>
                       {d.name} ({d.municipalities.length})
                     </option>
@@ -491,6 +500,7 @@ export const NewClientModal: React.FC<NewClientModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsCityDropdownOpen(!isCityDropdownOpen)}
+                    aria-label="Desplegar lista de municipios"
                     className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600"
                   >
                     <ChevronDown size={14} />
@@ -629,6 +639,7 @@ export const NewClientModal: React.FC<NewClientModalProps> = ({
                         rel="noopener noreferrer"
                         className="text-[10px] text-indigo-500 hover:text-indigo-700 flex items-center gap-0.5"
                         title="Ver en Google Maps"
+                        aria-label="Ver en Google Maps"
                       >
                         <ExternalLink size={10} />
                       </a>

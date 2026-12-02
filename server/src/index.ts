@@ -6,6 +6,7 @@ import fs from 'fs';
 import multer from 'multer';
 import { asyncHandler } from './utils/asyncHandler';
 import { requireRole } from './middleware/auth';
+import logger from './config/logger';
 
 const rootEnvPath = path.resolve(__dirname, '../../.env');
 const serverEnvPath = path.resolve(__dirname, '../.env');
@@ -17,12 +18,12 @@ if (result.error) {
   // Fallback to server/.env for backward compatibility
   result = dotenv.config({ path: serverEnvPath });
   if (!result.error) {
-    console.warn(
-      '⚠️ [DEPRECATION] Using server/.env is deprecated. Please move your .env file to the project root.'
+    logger.warn(
+      '[DEPRECATION] Using server/.env is deprecated. Please move your .env file to the project root.'
     );
     envPath = serverEnvPath;
   } else {
-    console.warn('⚠️ Dotenv error:', result.error.message);
+    logger.warn({ err: result.error }, 'Dotenv error');
   }
 }
 
@@ -34,11 +35,14 @@ if (!process.env.GEMINI_API_KEY && process.env.VITE_GEMINI_API_KEY) {
 // Diagnostic logging for API key status
 const activeKey = process.env.GEMINI_API_KEY || '';
 const viteKey = process.env.VITE_GEMINI_API_KEY || '';
-console.log(`🔑 [Env Diagnostic] GEMINI_API_KEY present: ${activeKey ? 'yes' : 'no'}`);
-console.log(`🔑 [Env Diagnostic] VITE_GEMINI_API_KEY present: ${viteKey ? 'yes' : 'no'}`);
+logger.info({ geminiKeyPresent: Boolean(activeKey) }, '[Env Diagnostic] GEMINI_API_KEY checked');
+logger.info(
+  { viteGeminiKeyPresent: Boolean(viteKey) },
+  '[Env Diagnostic] VITE_GEMINI_API_KEY checked'
+);
 if (activeKey && viteKey && activeKey !== viteKey) {
-  console.warn(
-    '⚠️ [Env Diagnostic] GEMINI_API_KEY and VITE_GEMINI_API_KEY differ; GEMINI_API_KEY will be used'
+  logger.warn(
+    '[Env Diagnostic] GEMINI_API_KEY and VITE_GEMINI_API_KEY differ; GEMINI_API_KEY will be used'
   );
 }
 
@@ -103,7 +107,7 @@ app.use((req, res, next) => {
 
 // Dynamic CORS configuration (fail-closed: disallowed origins are rejected)
 const corsOrigins = getCorsOrigins();
-console.log('🌐 [CORS] Allowed origins:', corsOrigins);
+logger.info({ corsOrigins }, '[CORS] Allowed origins');
 
 app.use(
   cors({
@@ -373,12 +377,16 @@ if (process.env.NODE_ENV === 'production') {
   });
 }
 
-console.log('🚀 About to start server...');
-console.log('📍 Port:', port);
-console.log('📍 Host: 0.0.0.0');
-console.log('📍 NODE_ENV:', process.env.NODE_ENV);
-console.log('📍 Static path:', path.join(__dirname, '../../dist'));
-console.log('📍 Static exists:', fs.existsSync(path.join(__dirname, '../../dist')));
+logger.info(
+  {
+    port,
+    host: '0.0.0.0',
+    nodeEnv: process.env.NODE_ENV,
+    staticPath: path.join(__dirname, '../../dist'),
+    staticExists: fs.existsSync(path.join(__dirname, '../../dist')),
+  },
+  'About to start server'
+);
 
 async function seedCoverageGraphOnStartup(): Promise<void> {
   if (!featureFlags.isEnabled('useTemplateGraphPipeline')) {
@@ -388,9 +396,9 @@ async function seedCoverageGraphOnStartup(): Promise<void> {
   try {
     const edges = buildGraphEdgesFromDomain('pyme');
     await seedCoverageGraph(supabase, 'pyme', edges);
-    console.log(`🌱 Seeded ${edges.length} coverage graph edges on startup`);
+    logger.info({ edgeCount: edges.length }, 'Seeded coverage graph edges on startup');
   } catch (error) {
-    console.error('❌ Failed to seed coverage graph on startup:', error);
+    logger.error({ err: error }, 'Failed to seed coverage graph on startup');
   }
 }
 
@@ -416,29 +424,29 @@ export function createGracefulShutdown({
       return;
     }
     shuttingDown = true;
-    console.log(`🛑 [Shutdown] Received ${signal}, draining HTTP server...`);
+    logger.info({ signal }, '[Shutdown] Received signal, draining HTTP server');
 
     try {
       stopScheduler();
     } catch (err) {
-      console.error('❌ [Shutdown] Error stopping campaign scheduler:', err);
+      logger.error({ err }, '[Shutdown] Error stopping campaign scheduler');
     }
 
     try {
       clearJobTimers();
     } catch (err) {
-      console.error('❌ [Shutdown] Error clearing job queue timers:', err);
+      logger.error({ err }, '[Shutdown] Error clearing job queue timers');
     }
 
     try {
       await closeRedis();
     } catch (err) {
-      console.error('❌ [Shutdown] Error closing Redis cache:', err);
+      logger.error({ err }, '[Shutdown] Error closing Redis cache');
     }
 
     return new Promise((resolve) => {
       const forceTimer = setTimeout(() => {
-        console.error(`⚠️ [Shutdown] Force exiting after ${timeoutMs}ms timeout`);
+        logger.error({ timeoutMs }, '[Shutdown] Force exiting after timeout');
         exitFn(1);
         resolve();
       }, timeoutMs);
@@ -447,10 +455,10 @@ export function createGracefulShutdown({
       server.close((err) => {
         clearTimeout(forceTimer);
         if (err) {
-          console.error('❌ [Shutdown] Error closing HTTP server:', err);
+          logger.error({ err }, '[Shutdown] Error closing HTTP server');
           exitFn(1);
         } else {
-          console.log('✅ [Shutdown] HTTP server closed cleanly');
+          logger.info('[Shutdown] HTTP server closed cleanly');
           exitFn(0);
         }
         resolve();
@@ -464,7 +472,7 @@ async function bootstrap(): Promise<void> {
   try {
     assertProductionJwtSecret();
   } catch (error) {
-    console.error('❌ [Startup]', error instanceof Error ? error.message : error);
+    logger.error({ err: error }, '[Startup] Mandatory configuration missing');
     process.exit(1);
   }
 
@@ -476,11 +484,11 @@ async function bootstrap(): Promise<void> {
   try {
     startCampaignScheduler();
   } catch (error) {
-    console.error('❌ [Startup] campaign scheduler failed to start:', error);
+    logger.error({ err: error }, '[Startup] campaign scheduler failed to start');
   }
 
   const server = app.listen(port, '0.0.0.0', () => {
-    console.log(`✅ Server running on port ${port}`);
+    logger.info({ port }, 'Server running');
   });
   server.setTimeout(Number(process.env.UPLOAD_TIMEOUT) || 300000);
 

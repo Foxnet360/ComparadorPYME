@@ -12,7 +12,7 @@ export interface NavigateOptions {
  * while preserving backward compatibility with `?view=`, `?demo=1`, and `#type=recovery`.
  */
 export function useAppNavigation(hasReport: boolean) {
-  const initialRoute =
+  const resolvedInitialRoute =
     typeof window !== 'undefined'
       ? resolveRouteFromLocation(
           window.location.pathname,
@@ -21,30 +21,39 @@ export function useAppNavigation(hasReport: boolean) {
         )
       : { view: 'LANDING' as AppView, renewalId: null };
 
+  const initialRoute =
+    resolvedInitialRoute.view === 'RENEWAL_DETAIL' && !resolvedInitialRoute.renewalId
+      ? { view: 'PORTFOLIO' as AppView, renewalId: null }
+      : resolvedInitialRoute;
+
   const [currentView, setCurrentView] = useState<AppView>(initialRoute.view);
   const [activeRenewalId, setActiveRenewalId] = useState<string | null>(initialRoute.renewalId);
 
   const navigateTo = useCallback(
     (view: AppView, options?: NavigateOptions) => {
-      const nextRenewalId =
+      const candidateRenewalId =
         options?.renewalId !== undefined
           ? options.renewalId
           : view === 'RENEWAL_DETAIL'
             ? activeRenewalId
             : null;
 
-      if (options?.renewalId !== undefined) {
-        setActiveRenewalId(options.renewalId);
+      const effectiveView: AppView =
+        view === 'RENEWAL_DETAIL' && !candidateRenewalId ? 'PORTFOLIO' : view;
+      const nextRenewalId = effectiveView === 'RENEWAL_DETAIL' ? candidateRenewalId : null;
+
+      if (options?.renewalId !== undefined || effectiveView !== view) {
+        setActiveRenewalId(nextRenewalId);
       }
-      setCurrentView(view);
+      setCurrentView(effectiveView);
 
       if (typeof window !== 'undefined') {
-        const nextPath = buildPathForView(view, nextRenewalId);
+        const nextPath = buildPathForView(effectiveView, nextRenewalId);
         const search = window.location.search;
         const targetUrl = search.includes('demo=1') ? `${nextPath}${search}` : nextPath;
         if (window.location.pathname !== nextPath) {
           const method = options?.replace ? 'replaceState' : 'pushState';
-          window.history[method]({ view, renewalId: nextRenewalId }, '', targetUrl);
+          window.history[method]({ view: effectiveView, renewalId: nextRenewalId }, '', targetUrl);
         }
       }
     },
@@ -61,6 +70,11 @@ export function useAppNavigation(hasReport: boolean) {
       );
       if (resolved.view === 'REPORT' && !hasReport) {
         setCurrentView('DASHBOARD');
+        return;
+      }
+      if (resolved.view === 'RENEWAL_DETAIL' && !resolved.renewalId) {
+        setActiveRenewalId(null);
+        setCurrentView('PORTFOLIO');
         return;
       }
       setActiveRenewalId(resolved.renewalId);

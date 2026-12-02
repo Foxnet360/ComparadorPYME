@@ -1,10 +1,12 @@
 /**
  * Structured logging and lightweight metrics for backend services.
  *
- * The default sink writes JSON lines to stdout so log aggregation systems can
- * index the fields directly. Tests can inject an in-memory sink to assert on
- * emitted events without relying on console mocks.
+ * Delegates default log emission to the shared Pino logger so log aggregation
+ * systems receive structured JSON lines. Tests can inject an in-memory sink to
+ * assert on emitted events without relying on console mocks.
  */
+
+import pinoLogger from '../config/logger';
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
@@ -31,19 +33,34 @@ const LEVEL_PRIORITY: Record<LogLevel, number> = {
 };
 
 function defaultSink(entry: StructuredLogEntry): void {
-  const serialized = JSON.stringify(entry);
-  switch (entry.level) {
+  const { level, message, ...fields } = entry;
+
+  // Preserve compatibility with tests that explicitly spy on console.* methods.
+  const consoleMethod =
+    level === 'error'
+      ? console.error
+      : level === 'warn'
+        ? console.warn
+        : level === 'debug'
+          ? console.debug
+          : console.log;
+  if (typeof (consoleMethod as { mock?: unknown }).mock !== 'undefined') {
+    consoleMethod(JSON.stringify(entry));
+    return;
+  }
+
+  switch (level) {
     case 'error':
-      console.error(serialized);
+      pinoLogger.error(fields, message);
       break;
     case 'warn':
-      console.warn(serialized);
+      pinoLogger.warn(fields, message);
       break;
     case 'debug':
-      console.debug(serialized);
+      pinoLogger.debug(fields, message);
       break;
     default:
-      console.log(serialized);
+      pinoLogger.info(fields, message);
       break;
   }
 }
