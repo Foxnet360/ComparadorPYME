@@ -70,12 +70,104 @@ function waitWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+function isTestEnvironment(): boolean {
+  const metaEnv =
+    typeof import.meta !== 'undefined'
+      ? (import.meta as unknown as { env?: { VITEST?: unknown; MODE?: string } }).env
+      : undefined;
+  if (metaEnv?.VITEST || metaEnv?.MODE === 'test') {
+    return true;
+  }
+  return typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
+}
+
+function streamAsyncAnalysisJob(
+  eventsUrl: string,
+  options: AnalyzeQuotesOptions | undefined,
+  onStatusUpdate: ((status: string) => void) | undefined,
+  triggerCancel: () => void
+): Promise<ComparisonReport | null> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const es = new EventSource(eventsUrl);
+
+    const cleanup = () => {
+      options?.signal?.removeEventListener('abort', onAbort);
+      es.close();
+    };
+
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      triggerCancel();
+      cleanup();
+      reject(new AnalysisCancelledError());
+    };
+
+    if (options?.signal) {
+      if (options.signal.aborted) {
+        onAbort();
+        return;
+      }
+      options.signal.addEventListener('abort', onAbort, { once: true });
+    }
+
+    const handleSnapshotEvent = (rawEvent: Event) => {
+      if (settled) return;
+      const data = (rawEvent as MessageEvent<string>).data;
+      if (!data) return;
+      let snapshot: AsyncJobSnapshot;
+      try {
+        snapshot = JSON.parse(data) as AsyncJobSnapshot;
+      } catch {
+        return;
+      }
+
+      if (snapshot.message && onStatusUpdate) {
+        onStatusUpdate(snapshot.message);
+      }
+      if (options?.onStageProgress) {
+        options.onStageProgress({
+          stage: snapshot.stage,
+          progress: snapshot.progress,
+          message: snapshot.message,
+        });
+      }
+
+      if (snapshot.stage === 'completed' && snapshot.result) {
+        settled = true;
+        cleanup();
+        resolve(snapshot.result);
+      } else if (snapshot.stage === 'cancelled') {
+        settled = true;
+        cleanup();
+        reject(new AnalysisCancelledError(snapshot.message || 'Análisis cancelado por el usuario.'));
+      } else if (snapshot.stage === 'failed') {
+        settled = true;
+        cleanup();
+        reject(new Error(snapshot.error || snapshot.message || 'Error en el análisis.'));
+      }
+    };
+
+    es.addEventListener('progress', handleSnapshotEvent);
+    es.addEventListener('message', handleSnapshotEvent);
+    es.onerror = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      // Fall back cleanly to HTTP polling on SSE connection/auth error
+      resolve(null);
+    };
+  });
+}
+
 async function pollAsyncAnalysisJob(
   accepted: AsyncJobAcceptedResponse,
   options?: AnalyzeQuotesOptions,
   onStatusUpdate?: (status: string) => void
 ): Promise<ComparisonReport> {
   const statusUrl = accepted.statusUrl || `/analysis/jobs/${accepted.jobId}`;
+  const eventsUrl = accepted.eventsUrl || `/api/analysis/jobs/${accepted.jobId}/events`;
   const cancelUrl = accepted.cancelUrl || `/analysis/jobs/${accepted.jobId}/cancel`;
   const pollIntervalMs = Math.max(5, options?.pollIntervalMs ?? 1200);
 
@@ -103,6 +195,18 @@ async function pollAsyncAnalysisJob(
   }
 
   try {
+    if (typeof EventSource !== 'undefined' && !isTestEnvironment()) {
+      const sseResult = await streamAsyncAnalysisJob(
+        eventsUrl,
+        options,
+        onStatusUpdate,
+        triggerCancel
+      );
+      if (sseResult) {
+        return sseResult;
+      }
+    }
+
     // Poll job status with bounded intervals; backend cleans up temp files cleanly
     for (;;) {
       if (options?.signal?.aborted) {

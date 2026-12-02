@@ -34,6 +34,7 @@ const PdfViewer: React.FC<PdfViewerProps> = ({
   onClose,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const renderTaskRef = useRef<pdfjsLib.RenderTask | null>(null);
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [currentPage, setCurrentPage] = useState(targetPage ?? 1);
   const [numPages, setNumPages] = useState(0);
@@ -98,24 +99,42 @@ const PdfViewer: React.FC<PdfViewerProps> = ({
     async (pageNum: number) => {
       if (!pdfDoc || !canvasRef.current) return;
 
+      if (renderTaskRef.current) {
+        renderTaskRef.current.cancel();
+        renderTaskRef.current = null;
+      }
+
+      let page: pdfjsLib.PDFPageProxy | null = null;
       try {
-        const page = await pdfDoc.getPage(pageNum);
+        page = await pdfDoc.getPage(pageNum);
         const viewport = page.getViewport({ scale });
 
         const canvas = canvasRef.current;
-        const context = canvas.getContext('2d')!;
+        if (!canvas) return;
+        const context = canvas.getContext('2d');
+        if (!context) return;
 
         canvas.width = viewport.width;
         canvas.height = viewport.height;
 
-        await page.render({ canvasContext: context, viewport }).promise;
+        const renderTask = page.render({ canvasContext: context, viewport });
+        renderTaskRef.current = renderTask;
+        await renderTask.promise;
+        renderTaskRef.current = null;
 
         // Resaltar texto si existe
         if (searchText) {
           await highlightText(page, searchText, viewport, context);
         }
       } catch (err) {
+        if ((err as { name?: string })?.name === 'RenderingCancelledException') {
+          return;
+        }
         console.error('Error renderizando página:', err);
+      } finally {
+        if (page) {
+          page.cleanup();
+        }
       }
     },
     [pdfDoc, scale, searchText]
@@ -124,8 +143,14 @@ const PdfViewer: React.FC<PdfViewerProps> = ({
   // Efecto para renderizar cuando cambia página o escala
   useEffect(() => {
     if (pdfDoc) {
-      renderPage(currentPage);
+      void renderPage(currentPage);
     }
+    return () => {
+      if (renderTaskRef.current) {
+        renderTaskRef.current.cancel();
+        renderTaskRef.current = null;
+      }
+    };
   }, [pdfDoc, currentPage, scale, renderPage]);
 
   // Resaltar texto

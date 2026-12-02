@@ -69,6 +69,29 @@ export const CONFIDENCE_THRESHOLDS = {
 const embeddingCache = new Map<string, number[]>();
 const categoryEmbeddingsCache = new Map<string, Map<number | string, number[]>>();
 const categoryEmbeddingsInitialized = new Map<string, boolean>();
+const categoryEmbeddingsInitPromises = new Map<string, Promise<void>>();
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<R>
+): Promise<R[]> {
+  if (items.length === 0) return [];
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  const workerCount = Math.min(Math.max(1, concurrency), items.length);
+
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (nextIndex < items.length) {
+        const currentIndex = nextIndex++;
+        results[currentIndex] = await worker(items[currentIndex]!, currentIndex);
+      }
+    })
+  );
+
+  return results;
+}
 
 /**
  * Precalculate embeddings for canonical categories at module load time
@@ -77,55 +100,65 @@ const categoryEmbeddingsInitialized = new Map<string, boolean>();
 async function initializeCategoryEmbeddings(domain: string = 'pyme'): Promise<void> {
   if (categoryEmbeddingsInitialized.get(domain)) return;
 
-  try {
-    const categories = loadCanonicalCategories(domain);
-    console.log(
-      `🚀 [SemanticMatcher] Pre-calculating embeddings for ${categories.length} canonical categories (domain: ${domain})...`
-    );
-    const cache = new Map<number | string, number[]>();
-    const categoryTexts = categories.map((c) => c.name);
-    const categoryEmbeddings =
-      typeof embeddingService.generateEmbeddingsBatch === 'function'
-        ? await embeddingService.generateEmbeddingsBatch(categoryTexts)
-        : undefined;
+  const existingPromise = categoryEmbeddingsInitPromises.get(domain);
+  if (existingPromise) {
+    return existingPromise;
+  }
 
-    let successCount = 0;
-    if (Array.isArray(categoryEmbeddings) && categoryEmbeddings.length > 0) {
-      for (let i = 0; i < categories.length; i++) {
-        if (categoryEmbeddings[i]?.embedding) {
-          cache.set(categories[i]!.id, categoryEmbeddings[i]!.embedding);
-          successCount++;
+  const initPromise = (async () => {
+    try {
+      const categories = loadCanonicalCategories(domain);
+      console.log(
+        `🚀 [SemanticMatcher] Pre-calculating embeddings for ${categories.length} canonical categories (domain: ${domain})...`
+      );
+      const cache = new Map<number | string, number[]>();
+      const categoryTexts = categories.map((c) => c.name);
+      const categoryEmbeddings =
+        typeof embeddingService.generateEmbeddingsBatch === 'function'
+          ? await embeddingService.generateEmbeddingsBatch(categoryTexts)
+          : undefined;
+
+      let successCount = 0;
+      if (Array.isArray(categoryEmbeddings) && categoryEmbeddings.length > 0) {
+        for (let i = 0; i < categories.length; i++) {
+          if (categoryEmbeddings[i]?.embedding) {
+            cache.set(categories[i]!.id, categoryEmbeddings[i]!.embedding);
+            successCount++;
+          }
         }
-      }
-    } else if (typeof embeddingService.generateEmbedding === 'function') {
-      const individualResults = await Promise.all(
-        categories.map(async (cat) => {
+      } else if (typeof embeddingService.generateEmbedding === 'function') {
+        const individualResults = await mapWithConcurrency(categories, 4, async (cat) => {
           try {
             const emb = await embeddingService.generateEmbedding(cat.name);
             return { id: cat.id, embedding: emb };
           } catch {
             return { id: cat.id, embedding: undefined };
           }
-        })
-      );
-      for (const item of individualResults) {
-        if (item.embedding && item.embedding.length > 0) {
-          cache.set(item.id, item.embedding);
-          successCount++;
+        });
+        for (const item of individualResults) {
+          if (item.embedding && item.embedding.length > 0) {
+            cache.set(item.id, item.embedding);
+            successCount++;
+          }
         }
       }
-    }
 
-    categoryEmbeddingsCache.set(domain, cache);
-    categoryEmbeddingsInitialized.set(domain, true);
-    console.log(
-      `✅ [SemanticMatcher] Category embeddings ready: ${successCount}/${categories.length} categories (domain: ${domain})`
-    );
-  } catch (error) {
-    console.error('❌ [SemanticMatcher] Failed to pre-calculate category embeddings:', error);
-    // Don't set initialized flag, allow retry on next call
-    categoryEmbeddingsCache.delete(domain);
-  }
+      categoryEmbeddingsCache.set(domain, cache);
+      categoryEmbeddingsInitialized.set(domain, true);
+      console.log(
+        `✅ [SemanticMatcher] Category embeddings ready: ${successCount}/${categories.length} categories (domain: ${domain})`
+      );
+    } catch (error) {
+      console.error('❌ [SemanticMatcher] Failed to pre-calculate category embeddings:', error);
+      // Don't set initialized flag, allow retry on next call
+      categoryEmbeddingsCache.delete(domain);
+    } finally {
+      categoryEmbeddingsInitPromises.delete(domain);
+    }
+  })();
+
+  categoryEmbeddingsInitPromises.set(domain, initPromise);
+  return initPromise;
 }
 
 // Start initialization immediately for default domain when module loads (skip during unit tests)
@@ -736,14 +769,9 @@ export const semanticMatcher = {
     coverageNames: string[],
     domain?: string
   ): Promise<SemanticMatchResult[]> => {
-    const results: SemanticMatchResult[] = [];
-
-    for (const name of coverageNames) {
-      const result = await semanticMatcher.matchCoverage(name, domain);
-      results.push(result);
-    }
-
-    return results;
+    return mapWithConcurrency(coverageNames, 4, (name) =>
+      semanticMatcher.matchCoverage(name, domain)
+    );
   },
 
   /**
@@ -756,7 +784,7 @@ export const semanticMatcher = {
     const d = domain ?? 'pyme';
     const resultMap = new Map<string, SemanticMatchResult>();
     const uniqueNames = Array.from(new Set(coverageNames));
-    const unresolvedForLlm: Array<{ rawName: string; effectiveName: string }> = [];
+    const pendingEmbedding: Array<{ rawName: string; effectiveName: string }> = [];
 
     for (const rawName of uniqueNames) {
       if (!rawName || rawName.trim().length === 0) {
@@ -791,14 +819,30 @@ export const semanticMatcher = {
         continue;
       }
 
-      // Layer 3: Embedding
-      const embeddingResult = await matchByEmbedding(effectiveName, d);
-      if (embeddingResult) {
-        resultMap.set(rawName, embeddingResult);
-        continue;
-      }
+      pendingEmbedding.push({ rawName, effectiveName });
+    }
 
-      unresolvedForLlm.push({ rawName, effectiveName });
+    // Layer 3: Embedding (bounded concurrency)
+    if (
+      pendingEmbedding.length > 0 &&
+      (!categoryEmbeddingsInitialized.get(d) || !categoryEmbeddingsCache.has(d))
+    ) {
+      await initializeCategoryEmbeddings(d);
+    }
+
+    const embeddingMatches = await mapWithConcurrency(pendingEmbedding, 4, (item) =>
+      matchByEmbedding(item.effectiveName, d)
+    );
+
+    const unresolvedForLlm: Array<{ rawName: string; effectiveName: string }> = [];
+    for (let i = 0; i < pendingEmbedding.length; i++) {
+      const item = pendingEmbedding[i]!;
+      const embeddingResult = embeddingMatches[i];
+      if (embeddingResult) {
+        resultMap.set(item.rawName, embeddingResult);
+      } else {
+        unresolvedForLlm.push(item);
+      }
     }
 
     if (unresolvedForLlm.length >= 2) {
@@ -822,9 +866,11 @@ export const semanticMatcher = {
     }
 
     // Fallback for single unresolved coverage or when batch structured LLM is not mocked/available
-    for (const item of unresolvedForLlm) {
-      const singleResult = await semanticMatcher.matchCoverage(item.rawName, d);
-      resultMap.set(item.rawName, singleResult);
+    const fallbackMatches = await mapWithConcurrency(unresolvedForLlm, 4, (item) =>
+      semanticMatcher.matchCoverage(item.rawName, d)
+    );
+    for (let i = 0; i < unresolvedForLlm.length; i++) {
+      resultMap.set(unresolvedForLlm[i]!.rawName, fallbackMatches[i]!);
     }
 
     return resultMap;
@@ -867,14 +913,9 @@ export const semanticMatcher = {
     coverageNames: string[],
     domain?: string
   ): Promise<ProbabilisticMatchResult[]> => {
-    const results: ProbabilisticMatchResult[] = [];
-
-    for (const name of coverageNames) {
-      const result = await semanticMatcher.matchProbabilistic(name, domain);
-      results.push(result);
-    }
-
-    return results;
+    return mapWithConcurrency(coverageNames, 4, (name) =>
+      semanticMatcher.matchProbabilistic(name, domain)
+    );
   },
 
   /**
@@ -1046,6 +1087,7 @@ export const semanticMatcher = {
     embeddingCache.clear();
     categoryEmbeddingsCache.clear();
     categoryEmbeddingsInitialized.clear();
+    categoryEmbeddingsInitPromises.clear();
     canonicalCategoriesCache.clear();
     console.log('🧹 [SemanticMatcher] Embedding cache cleared');
   },

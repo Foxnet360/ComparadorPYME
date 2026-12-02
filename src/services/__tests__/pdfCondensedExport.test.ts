@@ -98,8 +98,8 @@ const brokerInfo = {
 };
 
 describe('generatePDF — Condensed mode vs Extended mode', () => {
-  it('generates condensed version matching the Client Excel scope (Cuadro Resumen + Políticas Comerciales)', () => {
-    const doc = generatePDF(mockReport, {
+  it('generates condensed version matching the Client Excel scope (Cuadro Resumen + Políticas Comerciales)', async () => {
+    const doc = await generatePDF(mockReport, {
       mode: 'condensed',
       customTitle: 'CUADRO COMPARATIVO RESUMIDO · VISIÓN EJECUTIVA CONDENSADA',
       brokerInfo,
@@ -111,8 +111,8 @@ describe('generatePDF — Condensed mode vs Extended mode', () => {
     expect(pageCount).toBe(2);
   });
 
-  it('generates extended version with comprehensive multi-page technical audit matrices', () => {
-    const doc = generatePDF(mockReport, {
+  it('generates extended version with comprehensive multi-page technical audit matrices', async () => {
+    const doc = await generatePDF(mockReport, {
       mode: 'extended',
       customTitle: 'Informe Auditoría Técnica Completa',
       brokerInfo,

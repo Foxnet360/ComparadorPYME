@@ -374,10 +374,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           <button
             onClick={() => {
               const effectiveReport = getUpdatedReport();
-              void storageService.getCurrentUser().then((user) => {
+              void storageService.getCurrentUser().then(async (user) => {
                 const brokerInfo = buildBrokerInfo(user);
 
-                generatePDF(
+                await generatePDF(
                   effectiveReport,
                   {
                     customTitle: pdfOptions.title,

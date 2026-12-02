@@ -1,11 +1,17 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Sparkles, BookOpen, Activity } from 'lucide-react';
 import FileUploader from '../components/FileUploader';
 import DomainSelector from '../components/DomainSelector';
 import ClientSelector from '../components/ClientSelector';
 import { ClauseSelector } from '../components/ClauseSelector';
 import { RegulatoryBackingPanel } from '../components/report/RegulatoryBackingPanel';
-import { CumplimientoWorkspace } from '../components/cumplimiento/CumplimientoWorkspace';
+import { ViewLoadingFallback } from '../components/layout/ViewLoadingFallback';
+
+const CumplimientoWorkspace = lazy(() =>
+  import('../components/cumplimiento/CumplimientoWorkspace').then((m) => ({
+    default: m.CumplimientoWorkspace,
+  }))
+);
 import { useAnalysisFlow } from '../hooks/useAnalysisFlow';
 import { useUI } from '../contexts/UIContext';
 import { AppStatus, InsuranceDomain } from '../types';
@@ -81,7 +87,9 @@ const AnalyzerPage: React.FC<AnalyzerPageProps> = ({ onAnalysisComplete }) => {
 
           {/* Flujo especializado para Cumplimiento y Fianzas: Casos de Pre-póliza (Slip) + Auditoría */}
           {domain === InsuranceDomain.CUMPLIMIENTO ? (
-            <CumplimientoWorkspace />
+            <Suspense fallback={<ViewLoadingFallback />}>
+              <CumplimientoWorkspace />
+            </Suspense>
           ) : (
             <>
               <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">

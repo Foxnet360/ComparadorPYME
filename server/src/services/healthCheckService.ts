@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import WebSocket from 'ws';
 import { getGenAI } from './geminiClient';
+import { pingRedis } from './cache/redisCache';
 
 interface ServiceHealth {
   status: 'ok' | 'error';
@@ -129,14 +130,16 @@ async function checkRedis(): Promise<ServiceHealth> {
       return { status: 'error', latency: 0, message: 'REDIS_URL not configured' };
     }
 
-    // Dynamic import to avoid requiring Redis if not used
-    const { Redis } = await import('ioredis');
-    const redis = new Redis(redisUrl, { connectTimeout: 5000 });
+    const pingResult = await pingRedis();
+    if (!pingResult.ok) {
+      return {
+        status: 'error',
+        latency: pingResult.latencyMs || Date.now() - start,
+        message: pingResult.message || 'Failed to connect to Redis',
+      };
+    }
 
-    await redis.ping();
-    await redis.quit();
-
-    return { status: 'ok', latency: Date.now() - start };
+    return { status: 'ok', latency: pingResult.latencyMs };
   } catch (error: unknown) {
     return {
       status: 'error',

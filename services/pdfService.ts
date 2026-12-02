@@ -1,4 +1,3 @@
-import jsPDF from 'jspdf';
 import type { ComparisonReport } from '../types';
 import { findColombianInsurerProfile } from '@shared/colombianInsurersCatalog';
 import { getDomainRegulatoryProfile } from '@shared/domainRegulatoryKnowledge';
@@ -10,30 +9,46 @@ import {
   DEFAULT_LIGHT_GRAY,
   getLastAutoTableFinalY,
 } from './pdf/pdfHelpers';
-import { renderPageHeader, renderEnrichedFooter } from './pdf/pdfHeader';
-import {
-  renderExecutiveSummarySection,
-  renderCuadroChicoSection,
-  renderCoverageMatrixSection,
-  renderDeductiblesSection,
-  renderRiskAuditSection,
-  renderEconomicAndRegulatorySection,
-  renderCommercialPoliciesSection,
-} from './pdf/pdfSections';
-import { generatePerformanceReport } from './pdf/performanceReportPdf';
 
 export type { BrokerInfo, PDFOptions };
-export { getLastAutoTableFinalY, generatePerformanceReport };
+export { getLastAutoTableFinalY };
+
+/**
+ * Generates and downloads the commercial performance report PDF (lazy-loads jsPDF).
+ */
+export const generatePerformanceReport = async (
+  ...args: Parameters<typeof import('./pdf/performanceReportPdf').generatePerformanceReport>
+): Promise<void> => {
+  const { generatePerformanceReport: run } = await import('./pdf/performanceReportPdf');
+  return run(...args);
+};
 
 /**
  * Orchestrator service to generate professional comparative executive report PDFs.
  * Supports both extended technical audit mode and condensed executive summary mode.
  */
-export const generatePDF = (
+export const generatePDF = async (
   report: ComparisonReport,
   options?: PDFOptions,
   _cellNotes?: Record<string, string>
 ) => {
+  const [
+    { default: jsPDF },
+    { renderPageHeader, renderEnrichedFooter },
+    {
+      renderExecutiveSummarySection,
+      renderCuadroChicoSection,
+      renderCoverageMatrixSection,
+      renderDeductiblesSection,
+      renderRiskAuditSection,
+      renderEconomicAndRegulatorySection,
+      renderCommercialPoliciesSection,
+    },
+  ] = await Promise.all([
+    import('jspdf'),
+    import('./pdf/pdfHeader'),
+    import('./pdf/pdfSections'),
+  ]);
   const doc = new jsPDF();
   const today = new Date().toLocaleDateString('es-ES');
   const domain = report.domain || 'pyme';

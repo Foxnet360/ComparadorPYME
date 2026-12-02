@@ -67,20 +67,23 @@ export const UnifiedCoverageMatrix: React.FC<UnifiedCoverageMatrixProps> = ({
   const [activeTab, setActiveTab] = useState<'coverages' | 'financials' | 'additional'>(
     'coverages'
   );
-  const [hoveredCell, setHoveredCell] = useState<{ rowId: string; colIdx: number } | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<{ rowId: string; colIdx: number } | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const activeBlobUrlRef = useRef<string | null>(null);
 
+  const revokeActiveBlobUrl = useCallback(() => {
+    if (activeBlobUrlRef.current) {
+      URL.revokeObjectURL(activeBlobUrlRef.current);
+      activeBlobUrlRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
     return () => {
-      if (activeBlobUrlRef.current) {
-        URL.revokeObjectURL(activeBlobUrlRef.current);
-        activeBlobUrlRef.current = null;
-      }
+      revokeActiveBlobUrl();
     };
-  }, []);
+  }, [revokeActiveBlobUrl]);
 
   // Side-by-side comparison pinning (UX Hallazgo 2)
   const [pinnedColumns, setPinnedColumns] = useState<Set<number>>(new Set());
@@ -180,6 +183,17 @@ export const UnifiedCoverageMatrix: React.FC<UnifiedCoverageMatrixProps> = ({
 
   const { submitCorrection } = useOptimisticCorrection();
   const { openPdfViewer, pdfViewer, closePdfViewer } = usePdfViewer();
+
+  useEffect(() => {
+    if (!pdfViewer?.isOpen) {
+      revokeActiveBlobUrl();
+    }
+  }, [pdfViewer?.isOpen, revokeActiveBlobUrl]);
+
+  const handleClosePdfViewer = useCallback(() => {
+    revokeActiveBlobUrl();
+    closePdfViewer();
+  }, [revokeActiveBlobUrl, closePdfViewer]);
   const { state: analysisState } = useAnalysis();
   const { cellNotes, setCellNote, getCellNote } = useCellNotes();
   const { toasts, addToast, removeToast, success, error } = useToasts();
@@ -271,7 +285,7 @@ export const UnifiedCoverageMatrix: React.FC<UnifiedCoverageMatrixProps> = ({
     setEditingNote(null);
   };
 
-  const fullMatrix = rows ?? [];
+  const fullMatrix = useMemo(() => rows ?? [], [rows]);
   const governingMarkerRow = fullMatrix.find((r) => r.id === 'governing_document_column');
   const hasGoverningColumn =
     Boolean(governingMarkerRow) || fullMatrix.some((r) => r.isGoverningReference === true);
@@ -280,12 +294,16 @@ export const UnifiedCoverageMatrix: React.FC<UnifiedCoverageMatrixProps> = ({
     : null;
 
   // Partition matrix rows according to active tabs (hide marker metadata row from body)
-  const filteredRows = fullMatrix.filter((row) => {
-    if (row.id === 'governing_document_column') return false;
-    if (activeTab === 'coverages') return row.sectionId < 100 && row.sectionId !== 50;
-    if (activeTab === 'financials') return row.sectionId === 100;
-    return row.sectionId === 101;
-  });
+  const filteredRows = useMemo(
+    () =>
+      fullMatrix.filter((row) => {
+        if (row.id === 'governing_document_column') return false;
+        if (activeTab === 'coverages') return row.sectionId < 100 && row.sectionId !== 50;
+        if (activeTab === 'financials') return row.sectionId === 100;
+        return row.sectionId === 101;
+      }),
+    [fullMatrix, activeTab]
+  );
 
   // Sublimit folding state
   const [collapsedParentIds, setCollapsedParentIds] = useState<Set<string>>(new Set());
@@ -389,11 +407,41 @@ export const UnifiedCoverageMatrix: React.FC<UnifiedCoverageMatrixProps> = ({
       };
     }, [isVirtualized, visibleRows, scrollTop, viewportHeight]);
 
+  const scrollRafRef = useRef<number | null>(null);
+  const pendingScrollRef = useRef<{ scrollTop: number; clientHeight: number } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (scrollRafRef.current !== null) {
+        cancelAnimationFrame(scrollRafRef.current);
+      }
+    };
+  }, []);
+
   const handleMatrixScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
-    setScrollTop(el.scrollTop);
-    if (el.clientHeight > 0) {
-      setViewportHeight(el.clientHeight);
+    const nextScrollTop = el.scrollTop;
+    const nextClientHeight = el.clientHeight;
+
+    // Leading-edge update + rAF throttle for subsequent scroll events within the same frame
+    if (scrollRafRef.current === null) {
+      setScrollTop(nextScrollTop);
+      if (nextClientHeight > 0) {
+        setViewportHeight(nextClientHeight);
+      }
+      scrollRafRef.current = requestAnimationFrame(() => {
+        scrollRafRef.current = null;
+        const pending = pendingScrollRef.current;
+        if (pending) {
+          pendingScrollRef.current = null;
+          setScrollTop(pending.scrollTop);
+          if (pending.clientHeight > 0) {
+            setViewportHeight(pending.clientHeight);
+          }
+        }
+      });
+    } else {
+      pendingScrollRef.current = { scrollTop: nextScrollTop, clientHeight: nextClientHeight };
     }
   }, []);
 
@@ -658,8 +706,6 @@ export const UnifiedCoverageMatrix: React.FC<UnifiedCoverageMatrixProps> = ({
                           const cellNote = getCellNote(cellId);
                           const isEditingNote =
                             editingNote?.rowId === row.id && editingNote?.colIdx === colIdx;
-                          const isHovered =
-                            hoveredCell?.rowId === row.id && hoveredCell?.colIdx === colIdx;
                           const isDropdownOpen =
                             openDropdown?.rowId === row.id && openDropdown?.colIdx === colIdx;
                           const isSaving = savingCorrections.has(cellId);
@@ -677,11 +723,8 @@ export const UnifiedCoverageMatrix: React.FC<UnifiedCoverageMatrixProps> = ({
                               isSaving={isSaving}
                               cellNote={cellNote}
                               isEditingNote={isEditingNote}
-                              isHovered={isHovered}
                               isDropdownOpen={isDropdownOpen}
                               dropdownRef={dropdownRef}
-                              onMouseEnter={() => setHoveredCell({ rowId: row.id, colIdx })}
-                              onMouseLeave={() => setHoveredCell(null)}
                               onDoubleClick={() => handleCellDoubleClick(row.id, colIdx)}
                               onSaveNote={(content) => handleSaveNote(row.id, colIdx, content)}
                               onCancelNote={handleCancelNote}
@@ -735,7 +778,7 @@ export const UnifiedCoverageMatrix: React.FC<UnifiedCoverageMatrixProps> = ({
             targetPage={pdfViewer.targetPage}
             searchText={pdfViewer.searchText}
             title={pdfViewer.title}
-            onClose={closePdfViewer}
+            onClose={handleClosePdfViewer}
           />
         </Suspense>
       )}

@@ -118,28 +118,50 @@ async function getSharedClientIds(userId: string): Promise<string[]> {
   return Array.from(perms.keys());
 }
 
+function applyPagination<T>(query: T, options?: { limit?: number; offset?: number }): T {
+  const limit = options?.limit;
+  const offset = options?.offset ?? 0;
+  if (
+    limit !== undefined &&
+    limit > 0 &&
+    offset >= 0 &&
+    typeof (query as { range?: unknown }).range === 'function'
+  ) {
+    return (query as unknown as { range: (from: number, to: number) => T }).range(
+      offset,
+      offset + limit - 1
+    );
+  }
+  return query;
+}
+
 export async function listClients(
   userId: string,
   orgId?: string | null,
-  role?: string | null
+  role?: string | null,
+  options?: { limit?: number; offset?: number }
 ): Promise<ClientRecord[]> {
   const isAdmin = role === 'super_admin' || role === 'ally_admin';
 
   if (role === 'super_admin' && !orgId) {
-    const { data, error } = await supabase
+    let query = supabase
       .from('clients')
       .select(CLIENT_COLUMNS)
       .order('created_at', { ascending: false });
+    query = applyPagination(query, options);
+    const { data, error } = await query;
     if (error) handleDbError(error, 'Failed to list clients');
     return (data as unknown as ClientRecord[]) || [];
   }
 
   if (isAdmin && orgId) {
-    const { data, error } = await supabase
+    let query = supabase
       .from('clients')
       .select(CLIENT_COLUMNS)
       .or(`org_id.eq.${orgId},user_id.eq.${userId}`)
       .order('created_at', { ascending: false });
+    query = applyPagination(query, options);
+    const { data, error } = await query;
     if (error) handleDbError(error, 'Failed to list clients');
     return (data as unknown as ClientRecord[]) || [];
   }
@@ -162,7 +184,9 @@ export async function listClients(
     query = query.eq('user_id', userId);
   }
 
-  const { data, error } = await query.order('created_at', { ascending: false });
+  let orderedQuery = query.order('created_at', { ascending: false });
+  orderedQuery = applyPagination(orderedQuery, options);
+  const { data, error } = await orderedQuery;
 
   if (error) {
     handleDbError(error, 'Failed to list clients');

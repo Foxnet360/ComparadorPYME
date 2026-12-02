@@ -4,7 +4,6 @@ import { UIProvider, useUI } from './contexts/UIContext';
 import { AnalysisProvider } from './contexts/AnalysisContext';
 import { PortfolioProvider } from './contexts/PortfolioContext';
 import { useAppNavigation } from './hooks/useAppNavigation';
-import LoginScreen from './components/LoginScreen';
 import { AppHeader } from './components/layout/AppHeader';
 import { AppFooter, type LegalTabType } from './components/layout/AppFooter';
 import { AppModals } from './components/layout/AppModals';
@@ -13,10 +12,11 @@ import { ViewLoadingFallback } from './components/layout/ViewLoadingFallback';
 import { MissingReportFallback } from './components/layout/MissingReportFallback';
 import { useAnalysisFlow } from './hooks/useAnalysisFlow';
 import { useAuthSession } from './hooks/useAuthSession';
-import AnalyzerPage from './pages/AnalyzerPage';
 import { AppStatus, type ExtendedUserProfile } from './types';
 
 // Lazy load heavy pages and components
+const AnalyzerPage = lazy(() => import('./pages/AnalyzerPage'));
+const LoginScreen = lazy(() => import('./components/LoginScreen'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const ReportPage = lazy(() => import('./pages/ReportPage'));
 const ClientsPage = lazy(() => import('./pages/ClientsPage'));
@@ -74,18 +74,9 @@ const AppShell: React.FC = () => {
     }
   }, [bootstrapped, currentUser, currentView, navigateTo]);
 
-  const startNewAnalysis = () => {
-    resetFlow();
-    navigateTo('ANALYZER');
-  };
-  const handleLogout = () => {
-    handleSessionLogout();
-    resetFlow();
-    navigateTo('LANDING', { replace: true });
-  };
-  const navigateToDashboard = () => {
-    navigateTo('DASHBOARD');
-  };
+  const startNewAnalysis = () => { resetFlow(); navigateTo('ANALYZER'); };
+  const handleLogout = () => { handleSessionLogout(); resetFlow(); navigateTo('LANDING', { replace: true }); };
+  const navigateToDashboard = () => { navigateTo('DASHBOARD'); };
 
   const publicView = renderPublicView({
     currentView,
@@ -99,10 +90,11 @@ const AppShell: React.FC = () => {
   if (!bootstrapped) return <ViewLoadingFallback />;
   if (!currentUser) {
     return (
-      <LoginScreen onLoginSuccess={handleLogin} onRegisterClick={() => navigateTo('REGISTER')} />
+      <Suspense fallback={<ViewLoadingFallback />}>
+        <LoginScreen onLoginSuccess={handleLogin} onRegisterClick={() => navigateTo('REGISTER')} />
+      </Suspense>
     );
   }
-
   const extendedUser = currentUser as unknown as ExtendedUserProfile | null;
 
   return (
@@ -188,14 +180,18 @@ const AppShell: React.FC = () => {
           </Suspense>
         )}
         {currentView === 'ANALYZER' && (
-          <AnalyzerPage onAnalysisComplete={() => navigateTo('REPORT')} />
+          <Suspense fallback={<ViewLoadingFallback />}>
+            <AnalyzerPage onAnalysisComplete={() => navigateTo('REPORT')} />
+          </Suspense>
         )}
         {currentView === 'REPORT' && report && (
-          <ReportPage
-            onBackToDashboard={() => navigateTo('DASHBOARD')}
-            onNewAudit={() => startNewAnalysis()}
-            onOpenPortfolio={() => navigateTo('PORTFOLIO')}
-          />
+          <Suspense fallback={<ViewLoadingFallback />}>
+            <ReportPage
+              onBackToDashboard={() => navigateTo('DASHBOARD')}
+              onNewAudit={() => startNewAnalysis()}
+              onOpenPortfolio={() => navigateTo('PORTFOLIO')}
+            />
+          </Suspense>
         )}
         {currentView === 'REPORT' && !report && (
           <MissingReportFallback

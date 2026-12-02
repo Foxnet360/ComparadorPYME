@@ -15,7 +15,6 @@ import {
 } from '../repositories/analysisRepository';
 import { mergeComparisonResults } from '../services/unifiedComparison/incrementalMerge';
 import { getPolicyById } from '../repositories/policyRepository';
-import { supabase } from '../config/database';
 import { ensureClausePersistedInLibrary } from '../services/documentIndexingService';
 import {
   buildCumplimientoContext,
@@ -41,6 +40,9 @@ import {
   resolveAnalysisUserId,
   resolveAnalysisDomain,
   resolveClientInfoFromRequest,
+  parseHistoryQueryParams,
+  cleanupTempFiles,
+  propagateClauseAvailability,
   generateComparison,
   matrixRowsToComparisonReport,
   extractMatrixInsurers,
@@ -84,15 +86,7 @@ export const analysisController = {
     const cleanupUploadedFiles = () => {
       if (filesCleanedUp) return;
       filesCleanedUp = true;
-      allUploadedFiles.forEach((f) => {
-        try {
-          if (f && f.path) {
-            fs.unlinkSync(f.path);
-          }
-        } catch (e) {
-          logger.warn({ err: e }, `Failed to delete temp file ${f.path}`);
-        }
-      });
+      cleanupTempFiles(allUploadedFiles);
     };
 
     try {
@@ -290,60 +284,7 @@ export const analysisController = {
           comparisonResult.renewalId = renewalId;
         }
 
-        // Propagate clause availability when clauseIds are selected from library
-        if (selectedClauseIds.length > 0) {
-          try {
-            const { data: clauseDocs } = await supabase
-              .from('document_insurer_view')
-              .select('insurer_name, id')
-              .in('id', selectedClauseIds);
-            const activeInsurers = new Set(
-              (clauseDocs || [])
-                .map((d: { insurer_name?: string | null }) =>
-                  (d.insurer_name || '').toUpperCase().trim()
-                )
-                .filter(Boolean)
-            );
-            comparisonResult.quotes?.forEach((q: ComparisonResultQuote) => {
-              const insNorm = (q.insurerName || '').toUpperCase().trim();
-              if (
-                activeInsurers.size === 0 ||
-                activeInsurers.has(insNorm) ||
-                Array.from(activeInsurers).some(
-                  (ai: string) => insNorm.includes(ai) || ai.includes(insNorm)
-                )
-              ) {
-                q.isRagAvailable = true;
-              }
-            });
-          } catch (e) {
-            logger.warn({ err: e }, 'Failed to map selected clauseIds to insurers');
-            comparisonResult.quotes?.forEach((q: ComparisonResultQuote) => {
-              q.isRagAvailable = true;
-            });
-          }
-        }
-
-        // Also propagate clause availability for supplemental uploaded clauses
-        if (clauseFiles.length > 0) {
-          clauseFiles.forEach((cf) => {
-            const fname = (cf.originalname || '').toUpperCase();
-            const canonicalFileInsurer = extractCanonicalInsurerName(cf.originalname || '').toUpperCase();
-            comparisonResult.quotes?.forEach((q: ComparisonResultQuote) => {
-              const insNorm = (q.insurerName || '').toUpperCase().trim();
-              const canonicalQuoteInsurer = extractCanonicalInsurerName(q.insurerName || '').toUpperCase();
-              if (
-                (insNorm && (fname.includes(insNorm) || insNorm.includes(fname))) ||
-                (canonicalQuoteInsurer &&
-                  canonicalFileInsurer &&
-                  canonicalQuoteInsurer !== 'ASEGURADORA' &&
-                  canonicalQuoteInsurer === canonicalFileInsurer)
-              ) {
-                q.isRagAvailable = true;
-              }
-            });
-          });
-        }
+        await propagateClauseAvailability(comparisonResult, selectedClauseIds, clauseFiles);
 
         // Debug: Log result structure
         logger.info(`📊 [Adapter Debug] Quotes generated: ${comparisonResult.quotes?.length || 0}`);
@@ -673,17 +614,22 @@ export const analysisController = {
       const orgId = req.user?.orgId;
       const role = req.user?.role;
 
-      const rawLimit = req.query.limit;
-      const rawOffset = req.query.offset;
-      const limit = rawLimit !== undefined ? parseInt(rawLimit as string, 10) : 20;
-      const offset = rawOffset !== undefined ? parseInt(rawOffset as string, 10) : 0;
-
-      if (Number.isNaN(limit) || Number.isNaN(offset) || limit < 1 || offset < 0) {
-        res.status(400).json({ success: false, error: 'Invalid pagination parameters' });
+      const { limit, offset, clientId, error: queryError } = parseHistoryQueryParams(
+        req.query as Record<string, unknown> | undefined
+      );
+      if (queryError) {
+        res.status(400).json({ success: false, error: queryError });
         return;
       }
 
-      const { data, total } = await getAnalysisHistoryByUser(userId, orgId, role, limit, offset);
+      const { data, total } = await getAnalysisHistoryByUser(
+        userId,
+        orgId,
+        role,
+        limit,
+        offset,
+        clientId
+      );
       res.json({
         success: true,
         data,

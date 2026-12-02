@@ -16,15 +16,9 @@ import {
 } from 'lucide-react';
 import { Client } from '../../types';
 import { storageService } from '../../services/storageService';
-import {
-  COLOMBIA_DEPARTMENTS,
-  getMunicipalitiesByDepartment,
-  findGeoByCity,
-  searchMunicipalities,
-  getAllDepartments,
-  SeismicZone,
-} from '../../src/data/colombiaGeo';
-import { geocodeClientAddress } from '../../src/services/geocodingService';
+import type { SeismicZone } from '../../src/data/colombiaGeo';
+
+type ColombiaGeoModule = typeof import('../../src/data/colombiaGeo');
 
 export interface NewClientModalProps {
   isOpen: boolean;
@@ -43,7 +37,6 @@ const buildInitialClientState = (
   }
   const initialCity = 'Bogotá D.C.';
   const initialDept = 'Bogotá D.C.';
-  const initialGeo = findGeoByCity(initialCity, initialDept);
   return {
     name: '',
     nit: '',
@@ -54,9 +47,9 @@ const buildInitialClientState = (
     address: '',
     city: initialCity,
     department: initialDept,
-    latitude: initialGeo?.lat ?? 4.6097,
-    longitude: initialGeo?.lng ?? -74.0817,
-    seismicZone: initialGeo?.zone ?? 'Intermedia',
+    latitude: 4.6097,
+    longitude: -74.0817,
+    seismicZone: 'Intermedia',
     buildingType: 'Residencial',
     towersCount: 1,
     unitsCount: 20,
@@ -88,6 +81,18 @@ export const NewClientModal: React.FC<NewClientModalProps> = ({
 
   const geocodeDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cityDropdownRef = useRef<HTMLDivElement>(null);
+  const [geoCatalog, setGeoCatalog] = useState<ColombiaGeoModule | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || geoCatalog) return;
+    let cancelled = false;
+    void import('../../src/data/colombiaGeo').then((mod) => {
+      if (!cancelled) setGeoCatalog(mod);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, geoCatalog]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -124,20 +129,24 @@ export const NewClientModal: React.FC<NewClientModalProps> = ({
     };
   }, []);
 
-  const allDepartments = useMemo(() => getAllDepartments(), []);
+  const allDepartments = useMemo(
+    () => (geoCatalog ? geoCatalog.getAllDepartments() : ['Bogotá D.C.']),
+    [geoCatalog]
+  );
 
   const displayedMunicipalities = useMemo(() => {
+    if (!geoCatalog) return [];
     const currentDept = newClient.department || 'Bogotá D.C.';
     if (!citySearchTerm.trim()) {
-      return getMunicipalitiesByDepartment(currentDept).map((m) => ({
+      return geoCatalog.getMunicipalitiesByDepartment(currentDept).map((m) => ({
         ...m,
         department: currentDept,
       }));
     }
-    const inDept = searchMunicipalities(citySearchTerm, currentDept, 25);
+    const inDept = geoCatalog.searchMunicipalities(citySearchTerm, currentDept, 25);
     if (inDept.length > 0) return inDept;
-    return searchMunicipalities(citySearchTerm, undefined, 25);
-  }, [newClient.department, citySearchTerm]);
+    return geoCatalog.searchMunicipalities(citySearchTerm, undefined, 25);
+  }, [geoCatalog, newClient.department, citySearchTerm]);
 
   const updateDomainDetail = <K extends keyof NonNullable<Client['domainDetails']>>(
     key: K,
@@ -162,6 +171,7 @@ export const NewClientModal: React.FC<NewClientModalProps> = ({
     if (!addressToGeocode || addressToGeocode.trim().length < 5) return;
     setIsGeocoding(true);
     try {
+      const { geocodeClientAddress } = await import('../../src/services/geocodingService');
       const res = await geocodeClientAddress({
         address: addressToGeocode,
         city: city || newClient.city,
@@ -200,7 +210,7 @@ export const NewClientModal: React.FC<NewClientModalProps> = ({
   };
 
   const handleDepartmentChange = (deptName: string) => {
-    const municipalities = getMunicipalitiesByDepartment(deptName);
+    const municipalities = geoCatalog?.getMunicipalitiesByDepartment(deptName) ?? [];
     const firstCity = municipalities[0];
     if (firstCity) {
       setNewClient((prev) => ({
@@ -451,7 +461,7 @@ export const NewClientModal: React.FC<NewClientModalProps> = ({
                   value={newClient.department || 'Bogotá D.C.'}
                   onChange={(e) => handleDepartmentChange(e.target.value)}
                 >
-                  {COLOMBIA_DEPARTMENTS.map((d) => (
+                  {(geoCatalog?.COLOMBIA_DEPARTMENTS ?? [{ code: '11', name: 'Bogotá D.C.', municipalities: [] }]).map((d) => (
                     <option key={d.code} value={d.name}>
                       {d.name} ({d.municipalities.length})
                     </option>

@@ -71,7 +71,8 @@ export async function listRenewals(
   userId: string,
   state?: RenewalState,
   orgId?: string | null,
-  role?: string | null
+  role?: string | null,
+  options?: { limit?: number; offset?: number }
 ): Promise<RenewalRecord[]> {
   let query = supabase.from('renewals').select(COLUMNS);
 
@@ -86,6 +87,20 @@ export async function listRenewals(
     query = (query as unknown as { eq: (c: string, v: unknown) => typeof query }).eq(
       'state',
       state
+    );
+  }
+
+  const limit = options?.limit;
+  const offset = options?.offset ?? 0;
+  if (
+    limit !== undefined &&
+    limit > 0 &&
+    offset >= 0 &&
+    typeof (query as { range?: unknown }).range === 'function'
+  ) {
+    query = (query as unknown as { range: (from: number, to: number) => typeof query }).range(
+      offset,
+      offset + limit - 1
     );
   }
 

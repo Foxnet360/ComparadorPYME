@@ -71,6 +71,8 @@ import daasRoutes from './routes/daasRoutes';
 import { buildGraphEdgesFromDomain, seedCoverageGraph } from './services/graphSeeder';
 import { supabase } from './config/database';
 import { startCampaignScheduler, stopCampaignScheduler } from './services/campaignScheduler';
+import { closeRedisCache } from './services/cache/redisCache';
+import { clearJobTimers } from './services/analysisJobQueue';
 
 const app = express();
 const port = parseInt(process.env.PORT || '8080', 10);
@@ -395,6 +397,7 @@ async function seedCoverageGraphOnStartup(): Promise<void> {
 export interface GracefulShutdownDeps {
   server: { close: (cb: (err?: Error) => void) => void };
   stopScheduler?: () => void;
+  closeRedis?: () => Promise<void>;
   exitFn?: (code: number) => void;
   timeoutMs?: number;
 }
@@ -402,14 +405,15 @@ export interface GracefulShutdownDeps {
 export function createGracefulShutdown({
   server,
   stopScheduler = stopCampaignScheduler,
+  closeRedis = closeRedisCache,
   exitFn = (code) => process.exit(code),
   timeoutMs = 10000,
 }: GracefulShutdownDeps) {
   let shuttingDown = false;
 
-  return (signal: string): Promise<void> => {
+  return async (signal: string): Promise<void> => {
     if (shuttingDown) {
-      return Promise.resolve();
+      return;
     }
     shuttingDown = true;
     console.log(`🛑 [Shutdown] Received ${signal}, draining HTTP server...`);
@@ -418,6 +422,18 @@ export function createGracefulShutdown({
       stopScheduler();
     } catch (err) {
       console.error('❌ [Shutdown] Error stopping campaign scheduler:', err);
+    }
+
+    try {
+      clearJobTimers();
+    } catch (err) {
+      console.error('❌ [Shutdown] Error clearing job queue timers:', err);
+    }
+
+    try {
+      await closeRedis();
+    } catch (err) {
+      console.error('❌ [Shutdown] Error closing Redis cache:', err);
     }
 
     return new Promise((resolve) => {

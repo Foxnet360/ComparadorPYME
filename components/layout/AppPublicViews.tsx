@@ -1,12 +1,14 @@
-import React from 'react';
-import LandingPage from '../LandingPage';
-import LoginScreen from '../LoginScreen';
-import RegisterScreen from '../RegisterScreen';
-import ResetPasswordScreen from '../ResetPasswordScreen';
-import LegalPage from '../../pages/LegalPage';
+import React, { Suspense, lazy } from 'react';
+import { ViewLoadingFallback } from './ViewLoadingFallback';
 import type { LegalTabType } from './AppFooter';
 import type { AppView } from '../../hooks/useAnalysisFlow';
 import type { UserProfile } from '../../types';
+
+const LandingPage = lazy(() => import('../LandingPage'));
+const LoginScreen = lazy(() => import('../LoginScreen'));
+const RegisterScreen = lazy(() => import('../RegisterScreen'));
+const ResetPasswordScreen = lazy(() => import('../ResetPasswordScreen'));
+const LegalPage = lazy(() => import('../../pages/LegalPage'));
 
 interface AppPublicViewsProps {
   currentView: AppView;
@@ -27,40 +29,50 @@ export const renderPublicView = ({
 }: AppPublicViewsProps): React.ReactElement | null => {
   if (currentView === 'LANDING') {
     return (
-      <LandingPage
-        onLoginClick={() => navigateTo('LOGIN')}
-        onRegisterClick={() => navigateTo('REGISTER')}
-        onOpenLegal={(tab) => {
-          if (tab) setLegalTab(tab as LegalTabType);
-          navigateTo('LEGAL');
-        }}
-      />
+      <Suspense fallback={<ViewLoadingFallback />}>
+        <LandingPage
+          onLoginClick={() => navigateTo('LOGIN')}
+          onRegisterClick={() => navigateTo('REGISTER')}
+          onOpenLegal={(tab) => {
+            if (tab) setLegalTab(tab as LegalTabType);
+            navigateTo('LEGAL');
+          }}
+        />
+      </Suspense>
     );
   }
   if (currentView === 'LOGIN') {
     return (
-      <LoginScreen onLoginSuccess={handleLogin} onRegisterClick={() => navigateTo('REGISTER')} />
+      <Suspense fallback={<ViewLoadingFallback />}>
+        <LoginScreen onLoginSuccess={handleLogin} onRegisterClick={() => navigateTo('REGISTER')} />
+      </Suspense>
     );
   }
   if (currentView === 'REGISTER') {
     return (
-      <RegisterScreen onRegisterSuccess={handleLogin} onBackToLogin={() => navigateTo('LOGIN')} />
+      <Suspense fallback={<ViewLoadingFallback />}>
+        <RegisterScreen onRegisterSuccess={handleLogin} onBackToLogin={() => navigateTo('LOGIN')} />
+      </Suspense>
     );
   }
   if (currentView === 'RESET_PASSWORD') {
     return (
-      <ResetPasswordScreen
-        onSuccess={() => navigateTo('LOGIN')}
-        onBackToLogin={() => navigateTo('LOGIN')}
-      />
+      <Suspense fallback={<ViewLoadingFallback />}>
+        <ResetPasswordScreen
+          onSuccess={() => navigateTo('LOGIN')}
+          onBackToLogin={() => navigateTo('LOGIN')}
+        />
+      </Suspense>
     );
   }
   if (currentView === 'LEGAL') {
     return (
-      <LegalPage
-        defaultTab={legalTab}
-        onBack={() => navigateTo(currentUser ? 'DASHBOARD' : 'LANDING')}
-      />
+      <Suspense fallback={<ViewLoadingFallback />}>
+        <LegalPage
+          defaultTab={legalTab}
+          onBack={() => navigateTo(currentUser ? 'DASHBOARD' : 'LANDING')}
+        />
+      </Suspense>
     );
   }
   return null;

@@ -18,6 +18,44 @@ import { authService } from './authService';
  */
 const LEGACY_AUTH_KEYS = ['seguro_app_user', 'seguro_app_token', 'authToken', 'auth_token', 'user'];
 
+function transformCloudHistory(rawData: unknown): HistoryEntry[] {
+  const obj = rawData as { data?: unknown } | null;
+  const cloudHistory: Array<{
+    id: string;
+    user_id?: string;
+    client_id?: string;
+    created_at?: string;
+    client_name?: string;
+    metadata?: Record<string, unknown>;
+    analysis_result?: { quotes?: QuoteAnalysis[] };
+  }> = Array.isArray(rawData) ? rawData : Array.isArray(obj?.data) ? obj.data : [];
+
+  return cloudHistory.map((item) => {
+    const analysisResult = item.analysis_result || {};
+    const quotes = analysisResult.quotes || [];
+    const bestQuote =
+      quotes.length > 0
+        ? quotes.reduce((prev, curr) => (prev.score > curr.score ? prev : curr))
+        : null;
+
+    return {
+      id: item.id,
+      userId: item.user_id,
+      clientId: item.client_id,
+      date: item.created_at
+        ? item.created_at.split('T')[0]!
+        : new Date().toISOString().split('T')[0]!,
+      clientName: item.client_name || 'Cliente Sin Nombre',
+      insurers: quotes.map((q) => q.insurerName || 'Desconocido'),
+      bestOption: bestQuote?.insurerName || 'N/A',
+      premiumValue: bestQuote?.priceAnnual || 0,
+      status:
+        ((item.metadata as Record<string, unknown> | undefined)?.status as QuoteStatus) || 'SENT',
+      fullReport: analysisResult as ComparisonReport,
+    };
+  });
+}
+
 // Mock Data for initial load (fallback only)
 const MOCK_CLIENTS: Client[] = [
   {
@@ -90,12 +128,12 @@ export const storageService = {
           };
         });
 
-        // Sync and cache cloud clients to local IndexedDB
-        for (const client of cloudClients) {
-          if (client && client.id) {
-            await dbService.put('clients', client);
-          }
-        }
+        // Sync and cache cloud clients to local IndexedDB in parallel
+        await Promise.all(
+          cloudClients
+            .filter((client) => Boolean(client && client.id))
+            .map((client) => dbService.put('clients', client))
+        );
 
         return cloudClients;
       } catch (error) {
@@ -108,9 +146,7 @@ export const storageService = {
 
     const clients = await dbService.getAll('clients');
     if (clients.length === 0) {
-      for (const client of MOCK_CLIENTS) {
-        await dbService.put('clients', client);
-      }
+      await Promise.all(MOCK_CLIENTS.map((client) => dbService.put('clients', client)));
       return MOCK_CLIENTS;
     }
     return clients;
@@ -191,42 +227,7 @@ export const storageService = {
       const response = await apiClient.fetch('/history');
       backendReachable = true;
       const rawData = await response.json();
-      const cloudHistory: Array<{
-        id: string;
-        user_id?: string;
-        client_id?: string;
-        created_at?: string;
-        client_name?: string;
-        metadata?: Record<string, unknown>;
-        analysis_result?: { quotes?: QuoteAnalysis[] };
-      }> = Array.isArray(rawData) ? rawData : Array.isArray(rawData?.data) ? rawData.data : [];
-
-      // Transform backend data (snake_case) to frontend format (camelCase)
-      cloudTransformed = cloudHistory.map((item) => {
-        const analysisResult = item.analysis_result || {};
-        const quotes = analysisResult.quotes || [];
-        const bestQuote =
-          quotes.length > 0
-            ? quotes.reduce((prev, curr) => (prev.score > curr.score ? prev : curr))
-            : null;
-
-        return {
-          id: item.id,
-          userId: item.user_id,
-          clientId: item.client_id,
-          date: item.created_at
-            ? item.created_at.split('T')[0]!
-            : new Date().toISOString().split('T')[0]!,
-          clientName: item.client_name || 'Cliente Sin Nombre',
-          insurers: quotes.map((q) => q.insurerName || 'Desconocido'),
-          bestOption: bestQuote?.insurerName || 'N/A',
-          premiumValue: bestQuote?.priceAnnual || 0,
-          status:
-            ((item.metadata as Record<string, unknown> | undefined)?.status as QuoteStatus) ||
-            'SENT',
-          fullReport: analysisResult as ComparisonReport,
-        };
-      });
+      cloudTransformed = transformCloudHistory(rawData);
     } catch (e) {
       console.warn('Backend history unreachable, falling back to local storage', e);
     }
@@ -235,9 +236,7 @@ export const storageService = {
       // Backend is authoritative. Sync local IndexedDB storage to clear old deleted entries.
       try {
         await dbService.clear('history');
-        for (const item of cloudTransformed) {
-          await dbService.put('history', item);
-        }
+        await Promise.all(cloudTransformed.map((item) => dbService.put('history', item)));
       } catch (err) {
         console.warn('Failed to sync IndexedDB history cache', err);
       }
@@ -251,12 +250,32 @@ export const storageService = {
   },
 
   getHistoryByClient: async (clientId: string, clientName?: string): Promise<HistoryEntry[]> => {
-    const allHistory = await storageService.getHistory();
-    return allHistory.filter(
-      (entry) =>
-        entry.clientId === clientId ||
-        (clientName && entry.clientName.toLowerCase() === clientName.toLowerCase())
-    );
+    const matchesClient = (entry: HistoryEntry) =>
+      entry.clientId === clientId ||
+      (clientName ? entry.clientName.toLowerCase() === clientName.toLowerCase() : false);
+
+    if (
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('demo') === '1'
+    ) {
+      const { DEMO_HISTORY } = await import('../src/demoData');
+      return DEMO_HISTORY.filter(matchesClient);
+    }
+
+    try {
+      const response = await apiClient.fetch(
+        `/history?clientId=${encodeURIComponent(clientId)}`
+      );
+      const rawData = await response.json();
+      const cloudEntries = transformCloudHistory(rawData);
+      // Filter client-side as well in case the endpoint ignores clientId
+      return cloudEntries.filter(matchesClient).sort((a, b) => (b.date > a.date ? 1 : -1));
+    } catch (e) {
+      console.warn('Backend history by client unreachable, falling back to local storage', e);
+      const rawLocal = await dbService.getAll('history');
+      const localHistory = Array.isArray(rawLocal) ? rawLocal : [];
+      return localHistory.filter(matchesClient).sort((a, b) => (b.date > a.date ? 1 : -1));
+    }
   },
 
   saveAnalysis: async (

@@ -300,40 +300,60 @@ export class DocumentIndexingService {
 
       console.log(`✅ Páginas renderizadas: ${renderedPages.length}`);
 
-      // OCR Fallback for scanned/empty pages
+      // OCR Fallback for scanned/empty pages (bounded concurrency)
       console.log('🔍 Checking for empty/scanned pages needing OCR fallback...');
       let ocrRan = false;
-      for (const page of extractionResult.pages) {
+      const renderedByPage = new Map(renderedPages.map((rp) => [rp.pageNumber, rp]));
+      const pagesNeedingOcr = extractionResult.pages.filter((page) => {
         const trimmedText = page.text.trim();
-        // If the page has very little text and we have rendered images
-        if (trimmedText.length < 150) {
-          const renderedPage = renderedPages.find((rp) => rp.pageNumber === page.pageNumber);
-          if (renderedPage && renderedPage.buffer) {
-            console.log(
-              `📸 [OCR Fallback] Page ${page.pageNumber} text is empty or too short (${trimmedText.length} chars). Transcribing with Gemini...`
-            );
-            try {
-              const transcribedText = await geminiService.performOcrOnImage(renderedPage.buffer);
-              if (transcribedText.trim().length > 0) {
-                page.text = transcribedText;
-                page.wordCount = transcribedText.split(/\s+/).length;
-                page.hasContent = true;
-                ocrRan = true;
-                console.log(
-                  `   ✅ Transcribed ${page.text.length} characters for page ${page.pageNumber}`
+        if (trimmedText.length >= 150) return false;
+        const renderedPage = renderedByPage.get(page.pageNumber);
+        return Boolean(renderedPage && renderedPage.buffer);
+      });
+
+      if (pagesNeedingOcr.length > 0) {
+        const ocrConcurrency = 4;
+        const ocrWarnings: string[] = [];
+        let nextPageIdx = 0;
+        const workerCount = Math.min(ocrConcurrency, pagesNeedingOcr.length);
+
+        await Promise.all(
+          Array.from({ length: workerCount }, async () => {
+            while (nextPageIdx < pagesNeedingOcr.length) {
+              const currentIdx = nextPageIdx++;
+              const page = pagesNeedingOcr[currentIdx]!;
+              const renderedPage = renderedByPage.get(page.pageNumber)!;
+              const trimmedText = page.text.trim();
+
+              console.log(
+                `📸 [OCR Fallback] Page ${page.pageNumber} text is empty or too short (${trimmedText.length} chars). Transcribing with Gemini...`
+              );
+              try {
+                const transcribedText = await geminiService.performOcrOnImage(renderedPage.buffer!);
+                if (transcribedText.trim().length > 0) {
+                  page.text = transcribedText;
+                  page.wordCount = transcribedText.split(/\s+/).length;
+                  page.hasContent = true;
+                  ocrRan = true;
+                  console.log(
+                    `   ✅ Transcribed ${page.text.length} characters for page ${page.pageNumber}`
+                  );
+                }
+              } catch (ocrError: unknown) {
+                const ocrMessage = ocrError instanceof Error ? ocrError.message : String(ocrError);
+                console.warn(
+                  `   ⚠️ Failed to transcribe page ${page.pageNumber} via Gemini OCR:`,
+                  ocrMessage
                 );
+                ocrWarnings[currentIdx] =
+                  `Fallo al transcribir página ${page.pageNumber} vía OCR: ${ocrMessage}`;
               }
-            } catch (ocrError: unknown) {
-              const ocrMessage = ocrError instanceof Error ? ocrError.message : String(ocrError);
-              console.warn(
-                `   ⚠️ Failed to transcribe page ${page.pageNumber} via Gemini OCR:`,
-                ocrMessage
-              );
-              warnings.push(
-                `Fallo al transcribir página ${page.pageNumber} vía OCR: ${ocrMessage}`
-              );
             }
-          }
+          })
+        );
+
+        for (const warning of ocrWarnings) {
+          if (warning) warnings.push(warning);
         }
       }
 

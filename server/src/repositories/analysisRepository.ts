@@ -120,12 +120,19 @@ export async function saveAnalysisHistory(data: Record<string, unknown>): Promis
   return savedId;
 }
 
+export interface ListAnalysisHistoryOptions {
+  limit?: number;
+  offset?: number;
+  clientId?: string;
+}
+
 export async function getAnalysisHistoryByUser(
   userId: string,
   orgId?: string,
   role?: string,
   limit?: number,
-  offset?: number
+  offset?: number,
+  clientId?: string
 ): Promise<{ data: AnalysisHistoryRecord[]; total: number }> {
   let countQuery = supabase.from('analysis_history').select('*', { count: 'exact', head: true });
   let dataQuery = supabase.from('analysis_history').select('*');
@@ -144,16 +151,42 @@ export async function getAnalysisHistoryByUser(
     return { data: [], total: 0 };
   }
 
-  const { count } = await countQuery;
+  if (clientId) {
+    countQuery = (
+      countQuery as unknown as { eq: (col: string, val: string) => typeof countQuery }
+    ).eq('client_id', clientId);
+    dataQuery = (
+      dataQuery as unknown as { eq: (col: string, val: string) => typeof dataQuery }
+    ).eq('client_id', clientId);
+  }
+
+  const { count, error: countError } = await countQuery;
   const total = count || 0;
 
   dataQuery = dataQuery.order('created_at', { ascending: false });
 
-  if (limit !== undefined && offset !== undefined) {
-    dataQuery = dataQuery.range(offset, offset + limit - 1);
+  const safeOffset = offset ?? 0;
+  if (
+    limit !== undefined &&
+    limit > 0 &&
+    safeOffset >= 0 &&
+    typeof (dataQuery as { range?: unknown }).range === 'function'
+  ) {
+    dataQuery = dataQuery.range(safeOffset, safeOffset + limit - 1);
   }
 
   const { data, error } = await dataQuery;
+
+  if (
+    (error || countError) &&
+    clientId &&
+    (error?.code === '42703' ||
+      error?.message?.includes('client_id') ||
+      countError?.code === '42703' ||
+      countError?.message?.includes('client_id'))
+  ) {
+    return { data: [], total: 0 };
+  }
 
   if (error) {
     handleDbError(error, 'Failed to fetch analysis history');
@@ -163,6 +196,22 @@ export async function getAnalysisHistoryByUser(
     data: (data || []) as unknown as AnalysisHistoryRecord[],
     total,
   };
+}
+
+export async function list(
+  userId: string,
+  orgId?: string,
+  role?: string,
+  options?: ListAnalysisHistoryOptions
+): Promise<{ data: AnalysisHistoryRecord[]; total: number }> {
+  return getAnalysisHistoryByUser(
+    userId,
+    orgId,
+    role,
+    options?.limit,
+    options?.offset,
+    options?.clientId
+  );
 }
 
 export async function getAnalysisById(id: string): Promise<AnalysisHistoryRecord | null> {
@@ -279,3 +328,12 @@ export async function getUnifiedEngineMetrics(
         : 0,
   };
 }
+
+export const analysisRepository = {
+  saveAnalysisHistory,
+  getAnalysisHistoryByUser,
+  list,
+  getAnalysisById,
+  updateAnalysisHistory,
+  getUnifiedEngineMetrics,
+};

@@ -7,7 +7,6 @@ import type {
   RenewalAnalysisContext,
 } from '../types';
 import { CorrectionQueue } from '../services/correctionQueue';
-import { DEMO_REPORT, DEMO_CLIENTS } from '../src/demoData';
 
 // Types for corrections
 export interface Correction {
@@ -109,6 +108,10 @@ type AnalysisAction =
   | { type: 'CLOSE_PDF_VIEWER' }
   | { type: 'UPDATE_AUDIT_PROGRESS'; payload: Partial<AuditProgress> }
   | { type: 'SET_ONLINE_STATUS'; payload: boolean }
+  | {
+      type: 'HYDRATE_DEMO_DATA';
+      payload: { report: ComparisonReport | null; selectedClient: Client | null };
+    }
   | { type: 'RESET' };
 
 // Initial state
@@ -214,6 +217,12 @@ function analysisReducer(state: AnalysisState, action: AnalysisAction): Analysis
       return { ...state, auditProgress: { ...state.auditProgress, ...action.payload } };
     case 'SET_ONLINE_STATUS':
       return { ...state, isOnline: action.payload };
+    case 'HYDRATE_DEMO_DATA':
+      return {
+        ...state,
+        report: action.payload.report ?? state.report,
+        selectedClient: action.payload.selectedClient ?? state.selectedClient,
+      };
     case 'RESET':
       return initialState;
     default:
@@ -241,9 +250,6 @@ interface AnalysisContextType {
 const AnalysisContext = createContext<AnalysisContextType | undefined>(undefined);
 
 const getInitialState = (): AnalysisState => {
-  const isDemo =
-    typeof window !== 'undefined' &&
-    new URLSearchParams(window.location.search).get('demo') === '1';
   const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
   const isAnalyzing = params?.get('analyzing') === '1';
   const isReport = params?.get('view') === 'REPORT' || params?.get('report') === '1';
@@ -251,13 +257,34 @@ const getInitialState = (): AnalysisState => {
   return {
     ...initialState,
     status: isAnalyzing ? AppStatus.ANALYZING : isReport ? AppStatus.COMPLETED : AppStatus.IDLE,
-    report: isDemo && isReport ? DEMO_REPORT : null,
-    selectedClient: isDemo ? DEMO_CLIENTS[0] || null : null,
+    report: null,
+    selectedClient: null,
   };
 };
 
 export const AnalysisProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, dispatch] = useReducer(analysisReducer, undefined, getInitialState);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('demo') !== '1') return;
+    const isReport = params.get('view') === 'REPORT' || params.get('report') === '1';
+    let cancelled = false;
+    void import('../src/demoData').then(({ DEMO_REPORT, DEMO_CLIENTS }) => {
+      if (cancelled) return;
+      dispatch({
+        type: 'HYDRATE_DEMO_DATA',
+        payload: {
+          report: isReport ? DEMO_REPORT : null,
+          selectedClient: DEMO_CLIENTS[0] || null,
+        },
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const addQuoteFiles = useCallback((files: File[]) => {
     dispatch({ type: 'ADD_QUOTE_FILES', payload: files });

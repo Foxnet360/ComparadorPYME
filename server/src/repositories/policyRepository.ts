@@ -147,7 +147,8 @@ function canTechnicalAccessPolicy(
 export async function listPolicies(
   userId: string,
   orgId?: string | null,
-  role?: string | null
+  role?: string | null,
+  options?: { limit?: number; offset?: number }
 ): Promise<PolicyRecord[]> {
   let query = supabase.from('policies').select(POLICY_COLUMNS);
 
@@ -157,7 +158,21 @@ export async function listPolicies(
     query = query.eq('user_id', userId);
   }
 
-  const { data, error } = await query.order('end_date', { ascending: true });
+  let orderedQuery = query.order('end_date', { ascending: true });
+  const limit = options?.limit;
+  const offset = options?.offset ?? 0;
+  if (
+    limit !== undefined &&
+    limit > 0 &&
+    offset >= 0 &&
+    typeof (orderedQuery as { range?: unknown }).range === 'function'
+  ) {
+    orderedQuery = (
+      orderedQuery as unknown as { range: (from: number, to: number) => typeof orderedQuery }
+    ).range(offset, offset + limit - 1);
+  }
+
+  const { data, error } = await orderedQuery;
 
   if (error) {
     handleDbError(error, 'Failed to list policies');

@@ -56,8 +56,11 @@ export default defineConfig(({ mode }) => {
             if (id.includes('node_modules/recharts')) {
               return 'vendor-charts';
             }
-            if (id.includes('node_modules/pdfjs-dist') || id.includes('node_modules/jspdf')) {
-              return 'vendor-pdf';
+            if (id.includes('node_modules/pdfjs-dist')) {
+              return 'vendor-pdf-viewer';
+            }
+            if (id.includes('node_modules/jspdf')) {
+              return 'vendor-pdf-export';
             }
             if (id.includes('node_modules/exceljs')) {
               return 'vendor-excel';

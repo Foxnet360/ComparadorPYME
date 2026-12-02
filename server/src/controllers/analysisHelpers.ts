@@ -1,4 +1,8 @@
+import fs from 'fs';
 import { ParsedQuote } from '../services/quoteParser';
+import { extractCanonicalInsurerName } from '../services/unifiedComparison/insurerSanitizer';
+import { supabase } from '../config/database';
+import logger from '../config/logger';
 import { type CrossReferenceResult } from '../services/crossReferenceEngine';
 import { type ScoringResult, type ScoreBreakdown } from '../services/quoteScorer';
 import { type NarrativeResult } from '../services/narrativeService';
@@ -157,6 +161,111 @@ export interface ComparisonResult {
     seismicZone?: string;
     buildingType?: string;
   };
+}
+
+export interface HistoryQueryParams {
+  limit: number;
+  offset: number;
+  clientId?: string;
+  error?: string;
+}
+
+/**
+ * Parse pagination and optional clientId filter from /api/history query params.
+ */
+export function parseHistoryQueryParams(
+  query: Record<string, unknown> | undefined
+): HistoryQueryParams {
+  const rawLimit = query?.limit;
+  const rawOffset = query?.offset;
+  const limit = rawLimit !== undefined ? parseInt(String(rawLimit), 10) : 20;
+  const offset = rawOffset !== undefined ? parseInt(String(rawOffset), 10) : 0;
+
+  if (Number.isNaN(limit) || Number.isNaN(offset) || limit < 1 || offset < 0) {
+    return { limit: 20, offset: 0, error: 'Invalid pagination parameters' };
+  }
+
+  const rawClientId = query?.clientId;
+  const clientId =
+    typeof rawClientId === 'string' && rawClientId.trim().length > 0
+      ? rawClientId.trim()
+      : undefined;
+
+  return { limit, offset, clientId };
+}
+
+/** Delete temporary Multer upload files safely. */
+export function cleanupTempFiles(files: Array<Express.Multer.File | undefined>): void {
+  for (const file of files) {
+    if (!file?.path) continue;
+    try {
+      if (fs.existsSync(file.path)) {
+        fs.unlinkSync(file.path);
+      }
+    } catch (err) {
+      logger.warn({ err }, `Failed to delete temp file ${file.path}`);
+    }
+  }
+}
+
+/** Propagate RAG clause availability onto comparison quotes from selected library IDs or uploaded files. */
+export async function propagateClauseAvailability(
+  comparisonResult: ComparisonResult,
+  selectedClauseIds: string[],
+  clauseFiles: Express.Multer.File[]
+): Promise<void> {
+  if (selectedClauseIds.length > 0) {
+    try {
+      const { data: clauseDocs } = await supabase
+        .from('document_insurer_view')
+        .select('insurer_name, id')
+        .in('id', selectedClauseIds);
+      const activeInsurers = new Set(
+        (clauseDocs || [])
+          .map((d: { insurer_name?: string | null }) =>
+            (d.insurer_name || '').toUpperCase().trim()
+          )
+          .filter(Boolean)
+      );
+      comparisonResult.quotes?.forEach((q: ComparisonResultQuote) => {
+        const insNorm = (q.insurerName || '').toUpperCase().trim();
+        if (
+          activeInsurers.size === 0 ||
+          activeInsurers.has(insNorm) ||
+          Array.from(activeInsurers).some(
+            (ai: string) => insNorm.includes(ai) || ai.includes(insNorm)
+          )
+        ) {
+          q.isRagAvailable = true;
+        }
+      });
+    } catch (e) {
+      logger.warn({ err: e }, 'Failed to map selected clauseIds to insurers');
+      comparisonResult.quotes?.forEach((q: ComparisonResultQuote) => {
+        q.isRagAvailable = true;
+      });
+    }
+  }
+
+  if (clauseFiles.length > 0) {
+    clauseFiles.forEach((cf) => {
+      const fname = (cf.originalname || '').toUpperCase();
+      const canonicalFileInsurer = extractCanonicalInsurerName(cf.originalname || '').toUpperCase();
+      comparisonResult.quotes?.forEach((q: ComparisonResultQuote) => {
+        const insNorm = (q.insurerName || '').toUpperCase().trim();
+        const canonicalQuoteInsurer = extractCanonicalInsurerName(q.insurerName || '').toUpperCase();
+        if (
+          (insNorm && (fname.includes(insNorm) || insNorm.includes(fname))) ||
+          (canonicalQuoteInsurer &&
+            canonicalFileInsurer &&
+            canonicalQuoteInsurer !== 'ASEGURADORA' &&
+            canonicalQuoteInsurer === canonicalFileInsurer)
+        ) {
+          q.isRagAvailable = true;
+        }
+      });
+    });
+  }
 }
 
 /**

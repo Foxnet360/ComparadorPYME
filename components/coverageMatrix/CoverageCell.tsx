@@ -98,11 +98,11 @@ export interface MatrixDataCellProps {
   isSaving: boolean;
   cellNote?: { content?: string } | null;
   isEditingNote: boolean;
-  isHovered: boolean;
+  isHovered?: boolean;
   isDropdownOpen: boolean;
   dropdownRef: React.RefObject<HTMLDivElement | null>;
-  onMouseEnter: () => void;
-  onMouseLeave: () => void;
+  onMouseEnter?: () => void;
+  onMouseLeave?: () => void;
   onDoubleClick: () => void;
   onSaveNote: (content: string) => void;
   onCancelNote: () => void;
@@ -111,7 +111,7 @@ export interface MatrixDataCellProps {
   onResolveDiscrepancy: (selectedCategory: string) => void;
 }
 
-export const MatrixDataCell: React.FC<MatrixDataCellProps> = ({
+export const MatrixDataCell = memo<MatrixDataCellProps>(({
   cell,
   row,
   colIdx,
@@ -299,9 +299,13 @@ export const MatrixDataCell: React.FC<MatrixDataCellProps> = ({
       )}
 
       {/* Premium Technical Hover Card Popover */}
-      {viewMode === 'technical' && isHovered && hasDetails && (
-        <ExtractionAuditPopover cell={cell} needsReview={Boolean(needsReview)} />
+      {viewMode === 'technical' && hasDetails && (
+        <div className={isHovered ? 'block' : 'hidden group-hover/cell:block'}>
+          <ExtractionAuditPopover cell={cell} needsReview={Boolean(needsReview)} />
+        </div>
       )}
     </td>
   );
-};
+});
+
+MatrixDataCell.displayName = 'MatrixDataCell';

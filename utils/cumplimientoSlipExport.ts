@@ -1,16 +1,5 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import {
-  Document,
-  HeadingLevel,
-  Packer,
-  Paragraph,
-  Table,
-  TableCell,
-  TableRow,
-  TextRun,
-  WidthType,
-} from 'docx';
 import { COLOMBIA_SMMLV_2026 } from './colombianCalendar';
 import type {
   CumplimientoCase,
@@ -274,6 +263,17 @@ export function exportPrepolicyToPdf(caseRecord: CumplimientoCase): void {
  * Generates and downloads an editable Word (.docx) Slip for the Pre-policy case.
  */
 export async function exportPrepolicyToDocx(caseRecord: CumplimientoCase): Promise<void> {
+  const {
+    Document,
+    HeadingLevel,
+    Packer,
+    Paragraph,
+    Table,
+    TableCell,
+    TableRow,
+    TextRun,
+    WidthType,
+  } = await import('docx');
   const p = caseRecord.prepolicy_data;
 
   const makeRow = (cells: string[], bold = false) =>
@@ -343,7 +343,7 @@ export async function exportPrepolicyToDocx(caseRecord: CumplimientoCase): Promi
     ],
   });
 
-  const children: Array<Paragraph | Table> = [
+  const children: Array<InstanceType<typeof Paragraph> | InstanceType<typeof Table>> = [
     new Paragraph({
       text: 'SLIP DE SOLICITUD DE COTIZACIÓN — CUMPLIMIENTO Y FIANZAS',
       heading: HeadingLevel.HEADING_1,

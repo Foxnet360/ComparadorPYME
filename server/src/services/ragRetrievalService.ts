@@ -369,46 +369,59 @@ export const ragRetrievalService = {
     const expansions = queryExpander.expand(query, { insurerName });
     console.log(`🔍 [ragRetrieval] Searching with ${expansions.length} query variants`);
 
-    // Execute searches for all variants
+    // Execute searches for all variants with bounded concurrency (4 workers)
+    const expansionResults: RetrievedClause[][] = new Array(expansions.length);
+    let nextExpansionIndex = 0;
+    const workerCount = Math.min(4, expansions.length);
+
+    await Promise.all(
+      Array.from({ length: workerCount }, async () => {
+        while (nextExpansionIndex < expansions.length) {
+          const currentIndex = nextExpansionIndex++;
+          const expansion = expansions[currentIndex]!;
+          try {
+            const queryEmbedding = await embeddingService.generateEmbedding(expansion.query);
+
+            const { data, error } = await supabase.rpc('match_chunks_hybrid', {
+              query_embedding: queryEmbedding,
+              query_text: expansion.query,
+              insurer_filter: insurerName || null,
+              coverage_filter: coverageTags || null,
+              section_filter: sectionType || null,
+              match_count: Math.ceil(limit / expansions.length) + 5,
+              vector_weight: expansion.weight,
+              text_weight: 1 - expansion.weight,
+            } as unknown as never);
+
+            if (error) {
+              console.warn(`⚠️ [ragRetrieval] Search error for "${expansion.query}":`, error);
+              continue;
+            }
+
+            if (data) {
+              expansionResults[currentIndex] = (data as Array<Record<string, unknown>>).map(
+                (row) => ({
+                  id: row.id as string,
+                  documentId: row.document_id as string,
+                  insurerName: row.insurer_name as string,
+                  sectionType: row.section_type as string,
+                  coverageTags: (row.coverage_tags as string[]) || [],
+                  content: row.content as string,
+                  pageNumber: row.page_number as number,
+                  similarity: (row.combined_score as number) || (row.similarity as number),
+                })
+              );
+            }
+          } catch (error) {
+            console.warn(`⚠️ [ragRetrieval] Error searching "${expansion.query}":`, error);
+          }
+        }
+      })
+    );
+
     const allResults: RetrievedClause[] = [];
-
-    for (const expansion of expansions) {
-      try {
-        const queryEmbedding = await embeddingService.generateEmbedding(expansion.query);
-
-        const { data, error } = await supabase.rpc('match_chunks_hybrid', {
-          query_embedding: queryEmbedding,
-          query_text: expansion.query,
-          insurer_filter: insurerName || null,
-          coverage_filter: coverageTags || null,
-          section_filter: sectionType || null,
-          match_count: Math.ceil(limit / expansions.length) + 5,
-          vector_weight: expansion.weight,
-          text_weight: 1 - expansion.weight,
-        } as unknown as never);
-
-        if (error) {
-          console.warn(`⚠️ [ragRetrieval] Search error for "${expansion.query}":`, error);
-          continue;
-        }
-
-        if (data) {
-          const results = (data as Array<Record<string, unknown>>).map((row) => ({
-            id: row.id as string,
-            documentId: row.document_id as string,
-            insurerName: row.insurer_name as string,
-            sectionType: row.section_type as string,
-            coverageTags: (row.coverage_tags as string[]) || [],
-            content: row.content as string,
-            pageNumber: row.page_number as number,
-            similarity: (row.combined_score as number) || (row.similarity as number),
-          }));
-
-          allResults.push(...results);
-        }
-      } catch (error) {
-        console.warn(`⚠️ [ragRetrieval] Error searching "${expansion.query}":`, error);
-      }
+    for (const chunk of expansionResults) {
+      if (chunk) allResults.push(...chunk);
     }
 
     // Deduplicate by ID and sort by similarity

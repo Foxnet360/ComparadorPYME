@@ -60,7 +60,7 @@ async function checkRedisAvailability(): Promise<boolean> {
 })();
 
 // Periodic health check every 60 seconds
-setInterval(async () => {
+let healthCheckInterval: ReturnType<typeof setInterval> | null = setInterval(async () => {
   const wasAvailable = redisAvailable;
   redisAvailable = await checkRedisAvailability();
   if (!wasAvailable && redisAvailable) {
@@ -69,6 +69,7 @@ setInterval(async () => {
     console.log('⚠️  [Redis] Lost connection - switching to in-memory cache');
   }
 }, 60000);
+healthCheckInterval.unref?.();
 
 // ====== In-Memory Cache with TTL and LRU ======
 class MemoryCache {
@@ -119,7 +120,8 @@ class MemoryCache {
   }
 
   keys(pattern: string): string[] {
-    const regex = new RegExp(pattern.replace('*', '.*'));
+    const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+    const regex = new RegExp(`^${escaped}$`);
     return Array.from(this.cache.keys()).filter((k) => regex.test(k));
   }
 
@@ -250,12 +252,13 @@ class MemoryCache {
 const memoryCache = new MemoryCache();
 
 // Periodic cleanup every 5 minutes
-setInterval(
+let memoryCleanupInterval: ReturnType<typeof setInterval> | null = setInterval(
   () => {
     memoryCache.cleanup();
   },
   5 * 60 * 1000
 );
+memoryCleanupInterval.unref?.();
 
 // ====== Cache Keys ======
 export const cacheKeys = {
@@ -471,7 +474,14 @@ export async function setCacheValue(key: string, ttl: number, value: string): Pr
 export async function deleteCacheValue(key: string): Promise<void> {
   if (redisAvailable) {
     try {
-      await redis.del(key);
+      const redisWithUnlink = redis as unknown as {
+        unlink?: (...keys: string[]) => Promise<number>;
+      };
+      if (typeof redisWithUnlink.unlink === 'function') {
+        await redisWithUnlink.unlink(key);
+      } else {
+        await redis.del(key);
+      }
     } catch {
       // Redis failed
     }
@@ -479,15 +489,122 @@ export async function deleteCacheValue(key: string): Promise<void> {
   memoryCache.del(key);
 }
 
+export async function deleteCacheValues(keys: string[]): Promise<void> {
+  if (keys.length === 0) return;
+
+  for (const key of keys) {
+    memoryCache.del(key);
+  }
+
+  if (redisAvailable) {
+    try {
+      const redisWithUnlink = redis as unknown as {
+        unlink?: (...batchKeys: string[]) => Promise<number>;
+      };
+      const useUnlink = typeof redisWithUnlink.unlink === 'function';
+      const batchSize = 100;
+      for (let i = 0; i < keys.length; i += batchSize) {
+        const batch = keys.slice(i, i + batchSize);
+        if (useUnlink) {
+          await redisWithUnlink.unlink!(...batch);
+        } else {
+          await redis.del(...batch);
+        }
+      }
+    } catch {
+      // Redis failed
+    }
+  }
+}
+
 export async function getCacheKeys(pattern: string): Promise<string[]> {
   if (redisAvailable) {
     try {
-      return await redis.keys(pattern);
+      const keys: string[] = [];
+      let cursor = '0';
+      do {
+        const [nextCursor, batch] = await redis.scan(cursor, 'MATCH', pattern, 'COUNT', 100);
+        cursor = nextCursor;
+        if (Array.isArray(batch) && batch.length > 0) {
+          keys.push(...batch);
+        }
+      } while (cursor !== '0');
+      return keys;
     } catch {
       // Redis failed
     }
   }
   return memoryCache.keys(pattern);
+}
+
+export async function invalidateCachePattern(
+  pattern: string,
+  maxKeys: number = 500
+): Promise<number> {
+  const keys = await getCacheKeys(pattern);
+  const targets = keys.slice(0, maxKeys);
+  if (targets.length === 0) return 0;
+  await deleteCacheValues(targets);
+  return targets.length;
+}
+
+export async function pingRedis(): Promise<{ ok: boolean; latencyMs: number; message?: string }> {
+  const start = Date.now();
+  if (!process.env.REDIS_URL) {
+    return { ok: false, latencyMs: 0, message: 'REDIS_URL not configured' };
+  }
+  let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const res = await Promise.race([
+      redis.ping(),
+      new Promise<never>((_, reject) => {
+        timeoutHandle = setTimeout(() => reject(new Error('Redis ping timed out')), 5000);
+        timeoutHandle.unref?.();
+      }),
+    ]);
+    redisAvailable = res === 'PONG' || Boolean(res);
+    return { ok: redisAvailable, latencyMs: Date.now() - start };
+  } catch (error: unknown) {
+    redisAvailable = false;
+    return {
+      ok: false,
+      latencyMs: Date.now() - start,
+      message: error instanceof Error ? error.message : 'Failed to connect to Redis',
+    };
+  } finally {
+    if (timeoutHandle) clearTimeout(timeoutHandle);
+  }
+}
+
+export async function closeRedisCache(): Promise<void> {
+  if (healthCheckInterval) {
+    clearInterval(healthCheckInterval);
+    healthCheckInterval = null;
+  }
+  if (memoryCleanupInterval) {
+    clearInterval(memoryCleanupInterval);
+    memoryCleanupInterval = null;
+  }
+  redisAvailable = false;
+  try {
+    if (redis.status === 'ready' && typeof redis.quit === 'function') {
+      await Promise.race([
+        redis.quit(),
+        new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, 1000);
+          timer.unref?.();
+        }),
+      ]);
+    } else if (typeof redis.disconnect === 'function') {
+      redis.disconnect();
+    }
+  } catch {
+    try {
+      redis.disconnect?.();
+    } catch {
+      // Ignore disconnect errors during shutdown
+    }
+  }
 }
 
 // ====== Template Hint Measurement Cache Operations ======

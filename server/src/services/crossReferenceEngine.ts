@@ -264,10 +264,11 @@ export const crossReferenceEngine = {
       `🔍 [crossReference] Found ${uniqueCoverages.size} unique coverages across ${quotes.length} quotes`
     );
 
-    // Search clauses once per unique coverage (without insurer filter for broader results)
+    // Search clauses once per unique coverage with bounded concurrency (without insurer filter for broader results)
     const coverageClauses = new Map<string, { clauses: RetrievedClause[]; isFallback: boolean }>();
+    const uniqueEntries = Array.from(uniqueCoverages.entries());
 
-    for (const [name, { coverage }] of uniqueCoverages) {
+    await mapWithConcurrency(uniqueEntries, 4, async ([name, { coverage }]) => {
       try {
         const searchResult = await ragRetrievalService.searchWithFallback(
           `${coverage.canonicalName || coverage.name} deducible exclusion`,
@@ -281,45 +282,40 @@ export const crossReferenceEngine = {
         console.error(`❌ [crossReference] Error searching for ${name}:`, error);
         coverageClauses.set(name, { clauses: [], isFallback: false });
       }
-    }
+    });
 
-    // Distribute results to all quotes
+    // Distribute cached clause results to all quotes without repeating RAG lookups
     for (let i = 0; i < quotes.length; i++) {
       const quote = quotes[i]!;
-      const quoteResults: CrossReferenceResult[] = [];
+      const insurerLower = (quote.insurerName || '').toLowerCase();
 
-      for (const coverage of quote.coverages) {
+      const quoteResults = await mapWithConcurrency(quote.coverages, 4, async (coverage) => {
         const key = coverage.canonicalName || coverage.name;
         const clauseResult = coverageClauses.get(key);
 
-        if (clauseResult) {
-          // Create a modified result for this specific quote
-          const result = await crossReferenceEngine.crossReferenceCoverage(
-            coverage,
-            quote.insurerName
-          );
-          quoteResults.push(result);
-        } else {
-          // No clauses found for this coverage
-          quoteResults.push({
-            coverageName: coverage.canonicalName || coverage.name,
-            quoteData: { value: coverage.value, deductible: coverage.deductible },
-            clauseData: {},
-            alerts: [
-              {
-                level: 'INFO',
-                coverageName: coverage.canonicalName || coverage.name,
-                title: 'Sin cláusulas de referencia',
-                description: `No se encontraron cláusulas para ${coverage.canonicalName || coverage.name}`,
-                quoteValue: coverage.value,
-                clauseValue: 'N/A',
-                isFallback: false,
-              },
-            ],
-            isVerified: false,
-          });
+        if (!clauseResult || clauseResult.clauses.length === 0) {
+          return buildNoClausesResult(coverage);
         }
-      }
+
+        const insurerClauses = insurerLower
+          ? clauseResult.clauses.filter((c) => {
+              const clauseInsurer = (c.insurerName || '').toLowerCase();
+              return (
+                clauseInsurer.length > 0 &&
+                (clauseInsurer.includes(insurerLower) || insurerLower.includes(clauseInsurer))
+              );
+            })
+          : [];
+        const relevantClauses =
+          insurerClauses.length > 0 ? insurerClauses : clauseResult.clauses;
+        const effectiveFallback = clauseResult.isFallback || insurerClauses.length === 0;
+
+        return buildCrossReferenceResultFromClauses(
+          coverage,
+          relevantClauses,
+          effectiveFallback
+        );
+      });
 
       results.set(i, quoteResults);
     }
@@ -340,6 +336,73 @@ async function crossReferenceCoverageLegacy(
   coverage: ParsedCoverage,
   insurerName: string
 ): Promise<CrossReferenceResult> {
+  try {
+    // Retrieve clause sections for this coverage
+    const { clauses, isFallback } = await ragRetrievalService.searchWithFallback(
+      `${coverage.canonicalName} deducible exclusion`,
+      {
+        insurerName,
+        coverageTags: coverage.canonicalName ? [coverage.canonicalName] : undefined,
+        limit: 3,
+      }
+    );
+
+    return buildCrossReferenceResultFromClauses(coverage, clauses, isFallback);
+  } catch (error) {
+    console.error(`❌ [crossReference] Error cross-referencing ${coverage.name}:`, error);
+    const coverageName = coverage.canonicalName || coverage.name;
+    return {
+      coverageName,
+      quoteData: {
+        value: coverage.value,
+        deductible: coverage.deductible,
+      },
+      clauseData: {},
+      alerts: [
+        {
+          level: 'INFO',
+          coverageName,
+          title: 'Error en verificación',
+          description: 'No se pudo completar la verificación contra cláusulas.',
+          quoteValue: coverage.value,
+          clauseValue: 'Error',
+          isFallback: false,
+        },
+      ],
+      isVerified: false,
+    };
+  }
+}
+
+function buildNoClausesResult(coverage: ParsedCoverage): CrossReferenceResult {
+  const coverageName = coverage.canonicalName || coverage.name;
+  return {
+    coverageName,
+    quoteData: {
+      value: coverage.value,
+      deductible: coverage.deductible,
+    },
+    clauseData: {},
+    alerts: [
+      {
+        level: 'INFO',
+        coverageName,
+        title: 'Sin cláusulas de referencia',
+        description: `No se encontraron cláusulas para ${coverageName}. No se puede verificar la información.`,
+        quoteValue: coverage.value,
+        clauseValue: 'N/A',
+        isFallback: false,
+      },
+    ],
+    isVerified: false,
+  };
+}
+
+async function buildCrossReferenceResultFromClauses(
+  coverage: ParsedCoverage,
+  clauses: RetrievedClause[],
+  isFallback: boolean
+): Promise<CrossReferenceResult> {
   const result: CrossReferenceResult = {
     coverageName: coverage.canonicalName || coverage.name,
     quoteData: {
@@ -352,27 +415,8 @@ async function crossReferenceCoverageLegacy(
   };
 
   try {
-    // Retrieve clause sections for this coverage
-    const { clauses, isFallback } = await ragRetrievalService.searchWithFallback(
-      `${coverage.canonicalName} deducible exclusion`,
-      {
-        insurerName,
-        coverageTags: coverage.canonicalName ? [coverage.canonicalName] : undefined,
-        limit: 3,
-      }
-    );
-
     if (clauses.length === 0) {
-      result.alerts.push({
-        level: 'INFO',
-        coverageName: result.coverageName,
-        title: 'Sin cláusulas de referencia',
-        description: `No se encontraron cláusulas para ${result.coverageName}. No se puede verificar la información.`,
-        quoteValue: coverage.value,
-        clauseValue: 'N/A',
-        isFallback: false,
-      });
-      return result;
+      return buildNoClausesResult(coverage);
     }
 
     // Extract clause data
@@ -459,6 +503,28 @@ async function crossReferenceCoverageLegacy(
   }
 
   return result;
+}
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<R>
+): Promise<R[]> {
+  if (items.length === 0) return [];
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  const workerCount = Math.min(Math.max(1, concurrency), items.length);
+
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (nextIndex < items.length) {
+        const currentIndex = nextIndex++;
+        results[currentIndex] = await worker(items[currentIndex]!, currentIndex);
+      }
+    })
+  );
+
+  return results;
 }
 
 // ====================

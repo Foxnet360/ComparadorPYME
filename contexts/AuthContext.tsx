@@ -12,8 +12,6 @@ interface AuthContextType {
   updateUser: (user: UserProfile) => void;
 }
 
-import { DEMO_USER } from '../src/demoData';
-
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -22,12 +20,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     new URLSearchParams(window.location.search).get('demo') === '1';
   // ERR-4: the session is owned by the Supabase client via authService;
   // nothing is read from local storage.
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>(isDemo ? DEMO_USER : null);
-  const [bootstrapped, setBootstrapped] = useState(isDemo);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [bootstrapped, setBootstrapped] = useState(false);
 
   useEffect(() => {
-    if (isDemo) return;
     let cancelled = false;
+    if (isDemo) {
+      void import('../src/demoData').then(({ DEMO_USER }) => {
+        if (cancelled) return;
+        setCurrentUser(DEMO_USER);
+        setBootstrapped(true);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
     // ERR-4: wipe auth data persisted by legacy versions, then resolve the
     // existing Supabase session.
     void storageService.cleanupLegacyAuthStorage();

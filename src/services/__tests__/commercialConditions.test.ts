@@ -113,7 +113,7 @@ describe('Commercial Conditions in Quotes', () => {
     expect((validezRow as any).section).toBe('CONDICIONES COMERCIALES');
   });
 
-  it('generates PDF with commercial conditions table without throwing', () => {
+  it('generates PDF with commercial conditions table without throwing', async () => {
     // jsPDF in node/happy-dom environment
     const quotes = [
       {
@@ -161,11 +161,11 @@ describe('Commercial Conditions in Quotes', () => {
       },
     };
 
-    expect(() => {
+    await expect(
       generatePDF(report, {
         customTitle: 'Comparativa de Condiciones Comerciales',
         primaryColor: [79, 70, 229],
-      });
-    }).not.toThrow();
+      })
+    ).resolves.toBeDefined();
   });
 });

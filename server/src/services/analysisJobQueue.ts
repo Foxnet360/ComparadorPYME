@@ -45,17 +45,86 @@ export interface AnalysisJobContext {
 }
 
 const JOB_CACHE_TTL_SECONDS = 3600;
-const jobMemoryStore = new Map<string, AnalysisJobRecord>();
+const JOB_MEMORY_TTL_MS = JOB_CACHE_TTL_SECONDS * 1000;
+const JOB_MEMORY_MAX_ENTRIES = 500;
+const JOB_CLEANUP_INTERVAL_MS = 10 * 60 * 1000;
+
+interface JobMemoryEntry {
+  record: AnalysisJobRecord;
+  expiresAt: number;
+}
+
+const jobMemoryStore = new Map<string, JobMemoryEntry>();
 const jobControllers = new Map<string, AbortController>();
 export const analysisJobEvents = new EventEmitter();
 analysisJobEvents.setMaxListeners(100);
+
+function pruneExpiredJobs(now: number = Date.now()): void {
+  for (const [jobId, entry] of jobMemoryStore.entries()) {
+    if (now >= entry.expiresAt) {
+      jobMemoryStore.delete(jobId);
+    }
+  }
+}
+
+function setJobInMemory(record: AnalysisJobRecord): void {
+  const now = Date.now();
+  pruneExpiredJobs(now);
+
+  // Refresh insertion order so eviction targets oldest entries
+  if (jobMemoryStore.has(record.jobId)) {
+    jobMemoryStore.delete(record.jobId);
+  }
+  while (jobMemoryStore.size >= JOB_MEMORY_MAX_ENTRIES) {
+    const oldestKey = jobMemoryStore.keys().next().value;
+    if (oldestKey === undefined) break;
+    jobMemoryStore.delete(oldestKey);
+  }
+
+  jobMemoryStore.set(record.jobId, {
+    record,
+    expiresAt: now + JOB_MEMORY_TTL_MS,
+  });
+}
+
+function getJobFromMemory(jobId: string): AnalysisJobRecord | undefined {
+  const entry = jobMemoryStore.get(jobId);
+  if (!entry) return undefined;
+  if (Date.now() >= entry.expiresAt) {
+    jobMemoryStore.delete(jobId);
+    return undefined;
+  }
+  return entry.record;
+}
+
+let jobCleanupInterval: ReturnType<typeof setInterval> | null = setInterval(() => {
+  pruneExpiredJobs();
+}, JOB_CLEANUP_INTERVAL_MS);
+jobCleanupInterval.unref?.();
+
+export function clearJobTimers(): void {
+  if (jobCleanupInterval) {
+    clearInterval(jobCleanupInterval);
+    jobCleanupInterval = null;
+  }
+}
+
+export function clearAnalysisJobMemory(): void {
+  clearJobTimers();
+  for (const ctrl of jobControllers.values()) {
+    ctrl.abort();
+  }
+  jobControllers.clear();
+  jobMemoryStore.clear();
+  analysisJobEvents.removeAllListeners();
+}
 
 function cacheKey(jobId: string): string {
   return `analysis:job:${jobId}`;
 }
 
 async function persistJob(record: AnalysisJobRecord): Promise<void> {
-  jobMemoryStore.set(record.jobId, record);
+  setJobInMemory(record);
   try {
     await setCacheValue(cacheKey(record.jobId), JOB_CACHE_TTL_SECONDS, JSON.stringify(record));
   } catch (err) {
@@ -64,7 +133,7 @@ async function persistJob(record: AnalysisJobRecord): Promise<void> {
 }
 
 async function loadJob(jobId: string): Promise<AnalysisJobRecord | null> {
-  const inMemory = jobMemoryStore.get(jobId);
+  const inMemory = getJobFromMemory(jobId);
   if (inMemory) {
     return inMemory;
   }
@@ -72,7 +141,7 @@ async function loadJob(jobId: string): Promise<AnalysisJobRecord | null> {
     const raw = await getCacheValue(cacheKey(jobId));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as AnalysisJobRecord;
-    jobMemoryStore.set(jobId, parsed);
+    setJobInMemory(parsed);
     return parsed;
   } catch {
     return null;
