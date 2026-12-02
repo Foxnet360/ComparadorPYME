@@ -266,13 +266,29 @@ export const ClauseSelector: React.FC<ClauseSelectorProps> = ({
                   Filtro por Ramo: <strong className="uppercase text-slate-800">{domain}</strong>
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setFilterByDomain(!filterByDomain)}
-                className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 underline transition-colors"
-              >
-                {filterByDomain ? 'Ver todos los ramos' : `Filtrar solo ${domain.toUpperCase()}`}
-              </button>
+              <div className="flex items-center gap-3">
+                {filteredDocuments.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const domainIds = filteredDocuments.map((d) => d.id);
+                      const next = Array.from(new Set([...selectedIds, ...domainIds]));
+                      setSelectedIds(next);
+                      onClausesSelected(next);
+                    }}
+                    className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-900 underline transition-colors cursor-pointer"
+                  >
+                    Seleccionar todos ({filteredDocuments.length})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setFilterByDomain(!filterByDomain)}
+                  className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 underline transition-colors cursor-pointer"
+                >
+                  {filterByDomain ? 'Ver todos los ramos' : `Filtrar solo ${domain.toUpperCase()}`}
+                </button>
+              </div>
             </div>
           )}
 

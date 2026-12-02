@@ -12,9 +12,12 @@ import {
   getDocumentTypeLabel,
   getDomainLabel,
   getDomainBadgeClass,
+  buildNewVersionFormData,
+  getDocumentStatusMeta,
+  filterClauseDocuments,
   type ClauseDocumentItem as Document,
 } from './clauses/clauseMetadata';
-import { Search, Eye, Trash2, Sparkles, BookOpen, ChevronLeft, Filter } from 'lucide-react';
+import { Search, Eye, Trash2, BookOpen, ChevronLeft, Filter, RefreshCw } from 'lucide-react';
 
 interface ClauseAdminProps {
   onBack?: () => void;
@@ -34,7 +37,7 @@ export const ClauseAdmin: React.FC<ClauseAdminProps> = ({ onBack, onClose, curre
   const [searchTerm, setSearchTerm] = useState('');
   const [filterInsurer, setFilterInsurer] = useState('');
   const [filterDomain, setFilterDomain] = useState('');
-  const [filterStatus, setFilterStatus] = useState<'ALL' | 'ACTIVE' | 'ARCHIVED'>('ALL');
+  const [filterStatus, setFilterStatus] = useState<'ALL' | 'ACTIVE' | 'ARCHIVED'>('ACTIVE');
   const [previewDoc, setPreviewDoc] = useState<Document | null>(null);
   const [pendingDeleteDoc, setPendingDeleteDoc] = useState<{
     id: string;
@@ -222,34 +225,23 @@ export const ClauseAdmin: React.FC<ClauseAdminProps> = ({ onBack, onClose, curre
     }
   };
 
-  const filteredDocuments = documents.filter((doc) => {
-    if (filterInsurer && doc.insurer?.name !== filterInsurer) return false;
-    if (filterDomain && doc.domain && doc.domain !== filterDomain) return false;
-    if (searchTerm) {
-      const term = searchTerm.toLowerCase();
-      const matchName = doc.documentName?.toLowerCase().includes(term);
-      const matchInsurer = doc.insurer?.name?.toLowerCase().includes(term);
-      const matchProduct = doc.productName?.toLowerCase().includes(term);
-      if (!matchName && !matchInsurer && !matchProduct) return false;
-    }
-    return true;
-  });
+  const filteredDocuments = filterClauseDocuments(
+    documents,
+    filterInsurer,
+    filterDomain,
+    searchTerm
+  );
 
   const uniqueInsurers = Array.from(new Set(documents.map((d) => d.insurer?.name).filter(Boolean)));
 
   const getStatusBadge = (isActive: boolean) => {
-    if (isActive) {
-      return (
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 mr-1.5" />
-          Activo
-        </span>
-      );
-    }
+    const status = getDocumentStatusMeta(isActive);
     return (
-      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-500/20">
-        <span className="w-1.5 h-1.5 rounded-full bg-slate-400 mr-1.5" />
-        Archivado
+      <span
+        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${status.badgeClass}`}
+      >
+        <span className={`w-1.5 h-1.5 rounded-full mr-1.5 ${status.dotClass}`} />
+        {status.label}
       </span>
     );
   };
@@ -432,7 +424,7 @@ export const ClauseAdmin: React.FC<ClauseAdminProps> = ({ onBack, onClose, curre
                     Tipo
                   </th>
                   <th className="px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider">
-                    Vector RAG
+                    Producto
                   </th>
                   <th className="px-4 py-3 text-center text-xs font-semibold text-slate-600 uppercase tracking-wider">
                     Versión
@@ -475,10 +467,8 @@ export const ClauseAdmin: React.FC<ClauseAdminProps> = ({ onBack, onClose, curre
                         {getDocumentTypeLabel(doc.documentType)}
                       </span>
                     </td>
-                    <td className="px-4 py-3">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20 rounded-md text-[10px] font-bold">
-                        <Sparkles size={11} className="text-emerald-600" /> PGVector 3072d
-                      </span>
+                    <td className="px-4 py-3 text-slate-600 text-xs max-w-[180px] truncate">
+                      {doc.productName || 'General del Ramo'}
                     </td>
                     <td className="px-4 py-3 text-center text-slate-500 font-mono text-[11px]">
                       {doc.version || 'v2026.1'}
@@ -495,6 +485,24 @@ export const ClauseAdmin: React.FC<ClauseAdminProps> = ({ onBack, onClose, curre
                           <Eye size={13} />
                           <span>Ver</span>
                         </button>
+                        {currentUser && doc.isActive && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFormData(buildNewVersionFormData(doc));
+                              setSelectedFile(null);
+                              setUploadFeedback({
+                                message: `Preparado para actualizar "${doc.documentName}". Seleccione el nuevo PDF y haga clic en Subir.`,
+                              });
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                            className="text-amber-700 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 px-2 py-1.5 rounded-lg transition-colors text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                            title="Cargar nueva versión reemplazando la actual"
+                          >
+                            <RefreshCw size={12} />
+                            <span>Nueva versión</span>
+                          </button>
+                        )}
                         {currentUser && (
                           <button
                             type="button"

@@ -49,12 +49,13 @@ export const ragRetrievalService = {
       insurerName?: string;
       coverageTags?: string[];
       sectionType?: string;
+      domain?: string;
       limit?: number;
       minSimilarity?: number;
     } = {}
   ): Promise<RetrievedClause[]> => {
     const startTime = Date.now();
-    let { insurerName, coverageTags, sectionType, limit = 15 } = options;
+    let { insurerName, coverageTags, sectionType, domain, limit = 15 } = options;
 
     // Normalize insurer name before searching
     if (insurerName) {
@@ -107,7 +108,7 @@ export const ragRetrievalService = {
       return [];
     }
 
-    const results = (data as Array<Record<string, unknown>>).map((row) => ({
+    let results = (data as Array<Record<string, unknown>>).map((row) => ({
       id: row.id as string,
       documentId: row.document_id as string,
       insurerName: row.insurer_name as string,
@@ -117,6 +118,37 @@ export const ragRetrievalService = {
       pageNumber: row.page_number as number,
       similarity: row.similarity as number,
     }));
+
+    // Enforce ramo (domain) isolation across chunks of the same insurer when domain is provided
+    if (domain && results.length > 0) {
+      try {
+        const docIds = Array.from(new Set(results.map((r) => r.documentId).filter(Boolean)));
+        if (docIds.length > 0) {
+          const { data: docRows } = await supabase
+            .from('documents')
+            .select('id, domain')
+            .in('id', docIds);
+          if (Array.isArray(docRows) && docRows.length > 0) {
+            const domainMap = new Map(
+              (docRows as Array<{ id: string; domain?: string | null }>).map((d) => [
+                d.id,
+                d.domain?.toLowerCase() ?? null,
+              ])
+            );
+            const targetDomain = domain.toLowerCase();
+            const domainFiltered = results.filter((r) => {
+              const docDomain = domainMap.get(r.documentId);
+              return !docDomain || docDomain === targetDomain;
+            });
+            if (domainFiltered.length > 0) {
+              results = domainFiltered;
+            }
+          }
+        }
+      } catch {
+        // Non-fatal fallback: keep unfiltered results if document lookup fails
+      }
+    }
 
     const avgSimilarity =
       results.length > 0 ? results.reduce((sum, r) => sum + r.similarity, 0) / results.length : 0;
@@ -195,7 +227,7 @@ export const ragRetrievalService = {
       return [];
     }
 
-    const results = (data as Array<Record<string, unknown>>).map((row) => ({
+    let results = (data as Array<Record<string, unknown>>).map((row) => ({
       id: row.id as string,
       documentId: row.document_id as string,
       insurerName: row.insurer_name as string,
@@ -281,7 +313,7 @@ export const ragRetrievalService = {
       return [];
     }
 
-    const results = (data as Array<Record<string, unknown>>).map((row) => ({
+    let results = (data as Array<Record<string, unknown>>).map((row) => ({
       id: row.id as string,
       documentId: row.document_id as string,
       insurerName: row.insurer_name as string,

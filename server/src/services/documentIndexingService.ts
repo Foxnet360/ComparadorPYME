@@ -710,13 +710,17 @@ export async function ensureClausePersistedInLibrary(
   fileHash: string;
 }> {
   const fileHash = computePdfSha256(fileBuffer);
-  const normalizedInsurer =
-    insurerNameNormalizer.normalize(insurerName || 'Aseguradora') || 'Aseguradora';
   const cleanDocName =
     fileName
       .replace(/\.pdf$/i, '')
       .replace(/[_-]+/g, ' ')
       .trim() || 'Clausulado General';
+  const rawInsurer =
+    !insurerName || insurerName.trim().toLowerCase() === 'aseguradora' ? cleanDocName : insurerName;
+  const normalizedInsurer =
+    insurerNameNormalizer.normalize(rawInsurer || 'Aseguradora') || 'Aseguradora';
+  const normalizedDomain =
+    typeof domain === 'string' && domain.trim() ? domain.trim().toLowerCase() : 'pyme';
 
   const insurerId = await documentIndexingService.getOrCreateInsurer(normalizedInsurer);
 
@@ -725,7 +729,7 @@ export async function ensureClausePersistedInLibrary(
     insurerId,
     cleanDocName,
     fileHash,
-    domain
+    normalizedDomain
   );
 
   if (existing.exactHashMatch) {
@@ -735,6 +739,28 @@ export async function ensureClausePersistedInLibrary(
       deduplicated: true,
       fileHash,
     };
+  }
+
+  // Enforce single active clause per (insurer, domain, document_type, product_name)
+  try {
+    const { data: priorActive } = await supabase
+      .from('documents')
+      .select('id')
+      .eq('insurer_id', insurerId)
+      .eq('domain', normalizedDomain)
+      .eq('document_type', 'CLAUSULADO_GENERAL')
+      .eq('is_active', true)
+      .ilike('product_name', cleanDocName);
+
+    if (Array.isArray(priorActive) && priorActive.length > 0) {
+      const priorIds = (priorActive as Array<{ id: string }>).map((d) => d.id);
+      await supabase
+        .from('documents')
+        .update({ is_active: false, updated_at: new Date().toISOString() } as never)
+        .in('id', priorIds);
+    }
+  } catch {
+    // Non-fatal: continue indexing
   }
 
   const tmpDir = '/tmp/uploads';

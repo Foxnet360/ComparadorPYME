@@ -1,5 +1,6 @@
 import React from 'react';
 import { ShieldCheck, Sparkles, Upload } from 'lucide-react';
+import { COLOMBIAN_INSURERS_CATALOG } from '@shared/colombianInsurersCatalog';
 import { CLAUSE_DOMAIN_OPTIONS, type ClauseUploadFormData } from './clauseMetadata';
 
 interface ClauseUploadFormProps {
@@ -33,7 +34,8 @@ export const ClauseUploadForm: React.FC<ClauseUploadFormProps> = ({
           <label className="block text-xs font-semibold text-slate-600 mb-1">Aseguradora</label>
           <input
             type="text"
-            placeholder="Ej: AXA COLPATRIA, SURA, HDI"
+            list="colombian-insurers-list"
+            placeholder="Ej: AXA COLPATRIA, SURA, MAPFRE"
             value={formData.insurerName}
             onChange={(e) =>
               onFormDataChange({ ...formData, insurerName: e.target.value.toUpperCase() })
@@ -41,6 +43,13 @@ export const ClauseUploadForm: React.FC<ClauseUploadFormProps> = ({
             className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors"
             required
           />
+          <datalist id="colombian-insurers-list">
+            {COLOMBIAN_INSURERS_CATALOG.map((insurer) => (
+              <option key={insurer.id} value={insurer.shortName.toUpperCase()}>
+                {insurer.officialName}
+              </option>
+            ))}
+          </datalist>
         </div>
 
         <div>
@@ -86,6 +95,19 @@ export const ClauseUploadForm: React.FC<ClauseUploadFormProps> = ({
             <option value="ANEXO">Anexo de Coberturas</option>
             <option value="COTIZACION">Cotización / Resumen</option>
           </select>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-600 mb-1">
+            Producto (opcional)
+          </label>
+          <input
+            type="text"
+            placeholder="Ej: PYME Todo Riesgo, Autos Clásico"
+            value={formData.productName}
+            onChange={(e) => onFormDataChange({ ...formData, productName: e.target.value })}
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors"
+          />
         </div>
 
         <div>
@@ -147,7 +169,7 @@ export const ClauseUploadForm: React.FC<ClauseUploadFormProps> = ({
       <div className="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-xl text-xs flex items-start gap-2">
         <ShieldCheck size={16} className="mt-0.5 flex-shrink-0 text-amber-600" />
         <span>
-          La carga y gestión de clausulados requiere inicio de sesión. Inicia sesión con tu cuenta
+          La carga y gestión de clausulados requiere inicio de sesión. Inicie sesión con su cuenta
           para agregar o modificar documentos del repositorio; la consulta es de acceso libre.
         </span>
       </div>

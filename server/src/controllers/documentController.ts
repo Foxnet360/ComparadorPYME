@@ -236,36 +236,47 @@ export const documentController = {
         }
       }
 
-      // Verificar si existe documento activo para esta combinación (insurer + type + product)
+      const normalizedDomain =
+        typeof domain === 'string' && domain.trim() ? domain.trim().toLowerCase() : 'pyme';
+      const normalizedProduct =
+        typeof productName === 'string' && productName.trim() ? productName.trim() : undefined;
+
+      // Verificar si existe documento activo para esta combinación (insurer + domain + type + product)
       let existingQuery = supabase
         .from('documents')
         .select('id, document_name, version')
         .eq('insurer_id', insurerId)
+        .eq('domain', normalizedDomain)
         .eq('document_type', documentType)
         .eq('is_active', true);
 
-      // Si hay product_name, filtrar por él también
-      if (productName) {
-        existingQuery = existingQuery.eq('product_name', productName.trim());
+      // Si hay product_name, filtrar de forma case-insensitive para evitar duplicados por capitalización
+      if (normalizedProduct) {
+        existingQuery = existingQuery.ilike('product_name', normalizedProduct);
       } else {
         existingQuery = existingQuery.is('product_name', null);
       }
 
-      const { data: existingDocRaw } = (await existingQuery.single()) as unknown as {
-        data: ExistingDocument | null;
+      const { data: existingDocsRaw } = (await existingQuery) as unknown as {
+        data: ExistingDocument[] | null;
       };
-      const existingDoc = existingDocRaw;
+      const existingDocs = Array.isArray(existingDocsRaw) ? existingDocsRaw : [];
+      const existingDoc = existingDocs[0] ?? null;
 
       let archivedDoc = null;
-      if (existingDoc) {
+      if (existingDocs.length > 0) {
         logger.info(
-          `   📁 Archivando versión anterior: ${existingDoc.document_name} (v${existingDoc.version || 'N/A'})`
+          `   📁 Archivando ${existingDocs.length} versión(es) anterior(es) para (${insurerName}, ${normalizedDomain}, ${normalizedProduct || 'general'}): ${existingDoc!.document_name} (v${existingDoc!.version || 'N/A'})`
         );
 
-        const { error: archiveError } = await supabase
+        const archiveIds = existingDocs.map((d) => d.id);
+        const archiveUpdate = supabase
           .from('documents')
-          .update({ is_active: false, updated_at: new Date().toISOString() } as never)
-          .eq('id', existingDoc.id);
+          .update({ is_active: false, updated_at: new Date().toISOString() } as never);
+        const { error: archiveError } =
+          archiveIds.length === 1
+            ? await archiveUpdate.eq('id', archiveIds[0]!)
+            : await archiveUpdate.in('id', archiveIds);
 
         if (archiveError) {
           logger.warn({ err: archiveError }, `   ⚠️ Error archivando documento anterior`);

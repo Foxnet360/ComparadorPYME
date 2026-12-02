@@ -144,8 +144,8 @@ const AnalyzerPage: React.FC<AnalyzerPageProps> = ({ onAnalysisComplete }) => {
                           <span className="text-[11px] font-semibold text-slate-700">
                             ¿Falta alguna aseguradora en la biblioteca?
                           </span>
-                          <span className="text-[10px] text-slate-500">
-                            Carga el PDF complementario
+                          <span className="text-[10px] text-emerald-700 font-medium">
+                            Se indexa automáticamente en Biblioteca
                           </span>
                         </div>
                         <FileUploader

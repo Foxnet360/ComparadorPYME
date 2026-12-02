@@ -121,3 +121,44 @@ export const getDomainBadgeClass = (dom?: string): string => {
   const found = CLAUSE_DOMAIN_OPTIONS.find((d) => d.value === dom);
   return found ? found.color : 'bg-slate-50 text-slate-700 ring-slate-700/10';
 };
+
+export const buildNewVersionFormData = (doc: ClauseDocumentItem): ClauseUploadFormData => ({
+  insurerName: doc.insurer?.name || '',
+  documentName: doc.documentName || '',
+  documentType: doc.documentType || 'CLAUSULADO_GENERAL',
+  productName: doc.productName || '',
+  version: '',
+  domain: doc.domain || 'pyme',
+});
+
+export const getDocumentStatusMeta = (isActive: boolean) =>
+  isActive
+    ? {
+        label: 'Activo',
+        badgeClass: 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20',
+        dotClass: 'bg-emerald-600',
+      }
+    : {
+        label: 'Archivado',
+        badgeClass: 'bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-500/20',
+        dotClass: 'bg-slate-400',
+      };
+
+export const filterClauseDocuments = (
+  documents: ClauseDocumentItem[],
+  filterInsurer: string,
+  filterDomain: string,
+  searchTerm: string
+): ClauseDocumentItem[] =>
+  documents.filter((doc) => {
+    if (filterInsurer && doc.insurer?.name !== filterInsurer) return false;
+    if (filterDomain && doc.domain && doc.domain !== filterDomain) return false;
+    if (searchTerm) {
+      const term = searchTerm.toLowerCase();
+      const matchName = doc.documentName?.toLowerCase().includes(term);
+      const matchInsurer = doc.insurer?.name?.toLowerCase().includes(term);
+      const matchProduct = doc.productName?.toLowerCase().includes(term);
+      if (!matchName && !matchInsurer && !matchProduct) return false;
+    }
+    return true;
+  });
