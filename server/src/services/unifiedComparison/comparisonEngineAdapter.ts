@@ -181,6 +181,7 @@ export class ComparisonEngineAdapter {
         graphEnabled,
         templateHintsEnabled,
         domain,
+        renewalMode: opts.analysisType === 'renewal',
         ...(granularOverride !== undefined ? { granularComparisonSchema: granularOverride } : {}),
       };
       const result = await unifiedComparisonEngine.compare(pdfPaths, compareOptions);

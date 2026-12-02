@@ -328,9 +328,17 @@ export const analysisController = {
         if (clauseFiles.length > 0) {
           clauseFiles.forEach((cf) => {
             const fname = (cf.originalname || '').toUpperCase();
+            const canonicalFileInsurer = extractCanonicalInsurerName(cf.originalname || '').toUpperCase();
             comparisonResult.quotes?.forEach((q: ComparisonResultQuote) => {
               const insNorm = (q.insurerName || '').toUpperCase().trim();
-              if (insNorm && (fname.includes(insNorm) || insNorm.includes(fname))) {
+              const canonicalQuoteInsurer = extractCanonicalInsurerName(q.insurerName || '').toUpperCase();
+              if (
+                (insNorm && (fname.includes(insNorm) || insNorm.includes(fname))) ||
+                (canonicalQuoteInsurer &&
+                  canonicalFileInsurer &&
+                  canonicalQuoteInsurer !== 'ASEGURADORA' &&
+                  canonicalQuoteInsurer === canonicalFileInsurer)
+              ) {
                 q.isRagAvailable = true;
               }
             });

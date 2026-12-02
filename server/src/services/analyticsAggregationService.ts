@@ -124,7 +124,10 @@ export const analyticsAggregationService = {
         .gte('period_month', periodStr);
 
       if (rows && rows.length > 0) {
-        const prices = rows
+        const copRows = rows.filter(
+          (r) => !r.currency || String(r.currency).toUpperCase() === 'COP'
+        );
+        const prices = copRows
           .map((r) => Number(r.price_annual))
           .filter((p: number) => !isNaN(p) && p > 0)
           .sort((a: number, b: number) => a - b);
@@ -138,7 +141,7 @@ export const analyticsAggregationService = {
 
         // Top insurers
         const insurerCounts: Record<string, { count: number; total: number }> = {};
-        for (const row of rows) {
+        for (const row of copRows) {
           const name = row.insurer_name || 'Desconocida';
           if (!insurerCounts[name]) insurerCounts[name] = { count: 0, total: 0 };
           insurerCounts[name].count += 1;
@@ -220,7 +223,7 @@ export const analyticsAggregationService = {
       }));
 
       try {
-        await supabase.from('daas_market_snapshots').insert({
+        const snapshotPayload = {
           source_analysis_id: (analysis.id as string) || null,
           quote_index: i,
           domain,
@@ -237,7 +240,21 @@ export const analyticsAggregationService = {
           period_month: period,
           region_macro: 'NACIONAL',
           anonymized_at: new Date().toISOString(),
-        });
+        };
+        const daasTable = supabase.from('daas_market_snapshots') as unknown as {
+          upsert?: (
+            values: typeof snapshotPayload,
+            options: { onConflict: string }
+          ) => Promise<unknown>;
+          insert: (values: typeof snapshotPayload) => Promise<unknown>;
+        };
+        if (typeof daasTable.upsert === 'function') {
+          await daasTable.upsert(snapshotPayload, {
+            onConflict: 'source_analysis_id,quote_index',
+          });
+        } else {
+          await daasTable.insert(snapshotPayload);
+        }
 
         insertedCount++;
       } catch (err) {
@@ -275,10 +292,7 @@ export const analyticsAggregationService = {
 function isConvertedComparison(record: Record<string, unknown>): boolean {
   const metadata = record.metadata as { status?: unknown } | null | undefined;
   const status = typeof metadata?.status === 'string' ? metadata.status.toUpperCase() : '';
-  const totalScore = Number(record.total_score ?? 0);
-  return (
-    status === 'SOLD' || status === 'ACCEPTED' || (Number.isFinite(totalScore) && totalScore >= 85)
-  );
+  return status === 'SOLD' || status === 'ACCEPTED';
 }
 
 function extractConvertedPremium(record: Record<string, unknown>): number {

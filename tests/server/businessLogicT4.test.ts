@@ -7,6 +7,7 @@ vi.mock('../../server/src/config/database', () => ({
   supabase: {
     from: vi.fn(() => ({
       insert: dbInsertSpy,
+      upsert: dbInsertSpy,
       select: vi.fn(() => ({
         eq: vi.fn(() => ({
           single: vi.fn(async () => ({ data: null, error: null })),

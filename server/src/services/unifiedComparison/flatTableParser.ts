@@ -788,20 +788,20 @@ export function parseDeductible(text: string | null | undefined): ParseDeductibl
 
   if (minimum === undefined) {
     const minMoneyMatch = normalized.match(
-      /m[i\u00ed]n\.?\s*[$]?\s*([\d.,]+)\s*(?:cop|usd|uf|ums)?/i
+      /m[i\u00ed]n\.?\s*[$]?\s*([\d.,]+)\s*(cop|usd|uf|ums)?/i
     );
     if (minMoneyMatch) {
       minimum = parseDeductibleNumber(minMoneyMatch[1]!);
-      currency = (minMoneyMatch[2]! || 'COP').toUpperCase();
+      currency = (minMoneyMatch[2] || 'COP').toUpperCase();
     }
   }
 
   // If no percentage and no minimum, look for a standalone money amount as fixed deductible.
   if (percentage === undefined && minimum === undefined) {
-    const fixedMoneyMatch = normalized.match(/[$]?\s*([\d.,]+)\s*(?:cop|usd|uf|ums)?/);
+    const fixedMoneyMatch = normalized.match(/[$]?\s*([\d.,]+)\s*(cop|usd|uf|ums)?/);
     if (fixedMoneyMatch) {
       minimum = parseDeductibleNumber(fixedMoneyMatch[1]!);
-      currency = (fixedMoneyMatch[2]! || 'COP').toUpperCase();
+      currency = (fixedMoneyMatch[2] || 'COP').toUpperCase();
       return {
         deductible: { minimum, currency, type: 'fixed' },
         isAmbiguous: false,

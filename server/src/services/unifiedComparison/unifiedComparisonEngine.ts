@@ -244,10 +244,11 @@ export class UnifiedComparisonEngine {
       // Fire-and-forget: the measurement harness is fail-open and must never
       // block the response, even if Redis is slow or unavailable.
       if (templateHintsEnabled && matchedInsurers.length > 0) {
-        const tokenCount = geminiResponse.usageTokens ?? this.estimatePromptTokens(prompt);
+        const totalTokens = geminiResponse.usageTokens ?? this.estimatePromptTokens(prompt);
+        const perInsurerTokens = Math.round(totalTokens / matchedInsurers.length);
         for (const insurer of matchedInsurers) {
           this.deps.measurementHarness
-            .recordObservation(insurer, tokenCount, geminiLatencyMs)
+            .recordObservation(insurer, perInsurerTokens, geminiLatencyMs)
             .catch((error) => {
               console.warn(
                 `⚠️ [UnifiedComparison] Failed to record template hint observation for ${insurer} [${correlationId}]:`,

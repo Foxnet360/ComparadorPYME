@@ -1141,14 +1141,17 @@ function findBaselineCoverage(
   });
 }
 
-const PREMIUM_ROW_PATTERN = /prima|total|pagar/i;
+const TOTAL_ANNUAL_ROW_PATTERN = /total\s*a\s*pagar|prima\s*total|total\s*anual/i;
 
 function baselineCellForRow(row: MatrixRow, referenceQuote: ParsedQuote): MatrixCell {
   if (row.type !== 'data' || row.id.startsWith('warning_')) {
     return { value: '', isExcluded: false, isWinner: false, isBaseline: true };
   }
 
-  if (row.sectionId === FINANCIAL_SECTION_ID && PREMIUM_ROW_PATTERN.test(row.label)) {
+  if (
+    row.sectionId === FINANCIAL_SECTION_ID &&
+    (row.id === 'premium_total' || TOTAL_ANNUAL_ROW_PATTERN.test(row.label))
+  ) {
     return referenceQuote.priceAnnual > 0
       ? {
           value: formatCOP(referenceQuote.priceAnnual),
@@ -1159,12 +1162,16 @@ function baselineCellForRow(row: MatrixRow, referenceQuote: ParsedQuote): Matrix
       : { value: 'No informado', isExcluded: true, isWinner: false, isBaseline: true };
   }
 
+  if (row.sectionId === FINANCIAL_SECTION_ID) {
+    return { value: 'No informado', isExcluded: true, isWinner: false, isBaseline: true };
+  }
+
   const coverage = findBaselineCoverage(referenceQuote, row.label);
   if (!coverage || !coverage.value || coverage.value === 'NO ESPECIFICADO') {
     return { value: 'No informado', isExcluded: true, isWinner: false, isBaseline: true };
   }
   return {
-    value: coverage.value,
+    value: formatCoverageValueColombian(coverage.value),
     isExcluded: false,
     isWinner: false,
     isBaseline: true,

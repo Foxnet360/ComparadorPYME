@@ -3,6 +3,7 @@ import { FONT_NAME, EXCEL_COLORS, applySheetHeaderFooter } from '../excelStyles'
 import { findColombianInsurerProfile } from '../../../shared/colombianInsurersCatalog';
 import { isFinancialMatrixRow } from '../excelHelpers';
 import { parseNumericValue } from '../../unifiedComparison/matrixTransformer';
+import { getDomainIvaRate } from '../../../shared/domainTaxRates';
 
 export function buildFinancialsSheet(ctx: ExcelContext): void {
   const {
@@ -164,11 +165,20 @@ export function buildFinancialsSheet(ctx: ExcelContext): void {
     const rawTotal = totalRow ? parseNumericValue(totalRow.cells[idx]?.value) : 0;
     const quotePrice = q.priceAnnual || 0;
 
+    const ivaRate = getDomainIvaRate(
+      typeof reportData?.domain === 'string' ? reportData.domain : undefined
+    );
+    const ivaDivisor = 1 + ivaRate;
     if (hasExplicitInputMatrix && rawNet === 0 && (rawTotal > 0 || quotePrice > 0)) {
       // V2 unified matrix where priceAnnual / Total already includes IVA (and no separate Prima Neta row exists):
-      // derive Subtotal, IVA, and Prima Neta from Total so we never double-charge 19% IVA over priceAnnual.
+      // derive Subtotal, IVA, and Prima Neta from Total using the domain's statutory IVA rate.
       const totVal = rawTotal > 0 ? rawTotal : quotePrice;
-      const ivaVal = rawIva > 0 && rawIva < totVal ? rawIva : totVal - Math.round(totVal / 1.19);
+      const ivaVal =
+        ivaRate === 0
+          ? 0
+          : rawIva > 0 && rawIva < totVal
+            ? rawIva
+            : totVal - Math.round(totVal / ivaDivisor);
       const subVal = Math.max(0, totVal - ivaVal);
       const expVal = Math.min(rawExp, subVal);
       const netVal = Math.max(0, subVal - expVal);
@@ -182,7 +192,7 @@ export function buildFinancialsSheet(ctx: ExcelContext): void {
       const netVal = rawNet;
       const expVal = rawExp;
       const subVal = netVal + expVal;
-      const ivaVal = rawIva > 0 ? rawIva : Math.max(0, rawTotal - subVal);
+      const ivaVal = ivaRate === 0 ? 0 : rawIva > 0 ? rawIva : Math.max(0, rawTotal - subVal);
       const totVal = subVal + ivaVal;
 
       netPremiums.push(netVal);
@@ -194,7 +204,7 @@ export function buildFinancialsSheet(ctx: ExcelContext): void {
       const netVal = rawNet > 0 ? rawNet : quotePrice;
       const expVal = rawExp;
       const subVal = netVal + expVal;
-      const ivaVal = rawIva > 0 ? rawIva : Math.round(subVal * 0.19);
+      const ivaVal = ivaRate === 0 ? 0 : rawIva > 0 ? rawIva : Math.round(subVal * ivaRate);
       const totVal = subVal + ivaVal;
 
       netPremiums.push(netVal);

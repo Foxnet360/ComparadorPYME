@@ -27,10 +27,12 @@ const PREMIUM_PATTERNS = [
   /(?:\$\s*)?(\d[\d.,]+)\s*(?:COP|USD)/i,
 ];
 
-// Valid premium range for Colombian insurance (supporting Hogar from 10K COP up to 500M)
+import { getDomainIvaRate } from '../shared/domainTaxRates';
+
+// Valid premium range for Colombian insurance (supporting Hogar from 10K COP up to 50B corporate/cumplimiento)
 const MIN_PREMIUM = 10000; // 10K COP
 const SUSPECT_PREMIUM_MIN = 100000; // 100K COP threshold for suspect review flag
-const MAX_PREMIUM = 500000000; // 500M COP
+const MAX_PREMIUM = 50_000_000_000; // 50B COP
 
 /**
  * Extract premium using regex patterns from preprocessed text
@@ -169,7 +171,7 @@ export interface RawCoveragePremium {
 /**
  * Extract premium breakdown with all components
  */
-export function extractPremiumBreakdown(data: any): PremiumBreakdown {
+export function extractPremiumBreakdown(data: any, domain?: string): PremiumBreakdown {
   if (!data) {
     return {
       netPremium: 0,
@@ -182,12 +184,14 @@ export function extractPremiumBreakdown(data: any): PremiumBreakdown {
     };
   }
 
+  const ivaRate = getDomainIvaRate(domain);
+  const ivaDivisor = 1 + ivaRate;
   const premium = (data.premium || {}) as Partial<PremiumBreakdown>;
 
   let net = premium.netPremium || data.netPremium || 0;
-  let fees = premium.fees || data.fees || 0;
+  const fees = premium.fees || data.fees || 0;
   let taxes = premium.taxes || data.taxes || 0;
-  let otherCharges = premium.otherCharges || data.otherCharges || 0;
+  const otherCharges = premium.otherCharges || data.otherCharges || 0;
   let total =
     premium.totalPayable ||
     data.totalPayable ||
@@ -197,10 +201,11 @@ export function extractPremiumBreakdown(data: any): PremiumBreakdown {
     0;
 
   if (total === 0 && net > 0) {
-    total = Math.round(net * 1.19);
+    total = Math.round(net * ivaDivisor);
+    taxes = total - net;
   }
   if (net === 0 && total > 0) {
-    net = Math.round(total / 1.19);
+    net = Math.round(total / ivaDivisor);
     taxes = total - net;
   }
 

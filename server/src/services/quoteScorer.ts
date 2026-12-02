@@ -605,37 +605,60 @@ function calculateCumplimientoCoverageModifiers(quote: ParsedQuote): number {
  */
 function parseMonetaryValue(value: string): number | null {
   if (!value) return null;
-  const normalized = value.toLowerCase().replace(/\$/g, '').replace(/\s/g, '').replace(/,/g, '.');
+  const cleaned = value.toLowerCase().replace(/\$/g, '').replace(/\s/g, '');
+
+  const parseScaled = (raw: string): number => {
+    // Handle Colombian comma decimals (e.g. "10.500.000,50" or "5,5") vs thousands dots
+    if (raw.includes(',') && raw.includes('.')) {
+      const lastComma = raw.lastIndexOf(',');
+      const lastDot = raw.lastIndexOf('.');
+      if (lastComma > lastDot) {
+        return parseFloat(raw.replace(/\./g, '').replace(',', '.'));
+      }
+      return parseFloat(raw.replace(/,/g, ''));
+    }
+    if (raw.includes(',')) {
+      const parts = raw.split(',');
+      if (parts.length > 1 && parts[parts.length - 1]!.length === 3 && parts.length > 2) {
+        return parseFloat(raw.replace(/,/g, ''));
+      }
+      return parseFloat(raw.replace(',', '.'));
+    }
+    if (raw.includes('.')) {
+      const parts = raw.split('.');
+      if (parts.length > 1 && parts.slice(1).every((p) => /^\d{3}$/.test(p))) {
+        return parseFloat(raw.replace(/\./g, ''));
+      }
+      return parseFloat(raw);
+    }
+    return parseFloat(raw);
+  };
 
   // Billones (B)
-  const billionsMatch = normalized.match(/([\d.]+)\s*b/);
+  const billionsMatch = cleaned.match(/([\d.,]+)\s*b/);
   if (billionsMatch) {
-    const num = parseFloat(billionsMatch[1]!);
+    const num = parseScaled(billionsMatch[1]!);
     return isNaN(num) ? null : num * 1_000_000_000;
   }
 
   // Millones (M)
-  const millionsMatch = normalized.match(/([\d.]+)\s*m/);
+  const millionsMatch = cleaned.match(/([\d.,]+)\s*m/);
   if (millionsMatch) {
-    const num = parseFloat(millionsMatch[1]!);
+    const num = parseScaled(millionsMatch[1]!);
     return isNaN(num) ? null : num * 1_000_000;
   }
 
   // Miles (K)
-  const thousandsMatch = normalized.match(/([\d.]+)\s*k/);
+  const thousandsMatch = cleaned.match(/([\d.,]+)\s*k/);
   if (thousandsMatch) {
-    const num = parseFloat(thousandsMatch[1]!);
+    const num = parseScaled(thousandsMatch[1]!);
     return isNaN(num) ? null : num * 1_000;
   }
 
-  // Plain number with optional thousands separators
-  const plainMatch = normalized.match(/([\d.]+)/);
+  // Plain number with optional thousands separators / decimals
+  const plainMatch = cleaned.match(/([\d.,]+)/);
   if (plainMatch) {
-    const raw = plainMatch[1]!;
-    const num =
-      raw.includes('.') && raw.split('.').slice(-1)[0]!.length === 3
-        ? parseFloat(raw.replace(/\./g, ''))
-        : parseFloat(raw.replace(/\./g, '').replace(',', '.'));
+    const num = parseScaled(plainMatch[1]!);
     return isNaN(num) ? null : num;
   }
 
@@ -654,9 +677,9 @@ function calculateDeductibleScore(
   for (const result of crossRefResults) {
     if (!result.isVerified) continue;
 
-    const quoteDed = parseDeductibleValue(result.quoteData.deductible);
+    const quoteDed = parseStructuredDeductibleMetric(result.quoteData.deductible);
     const clauseDed = result.clauseData.deductible
-      ? parseDeductibleValue(result.clauseData.deductible)
+      ? parseStructuredDeductibleMetric(result.clauseData.deductible)
       : null;
 
     if (quoteDed === null) continue;
@@ -666,10 +689,13 @@ function calculateDeductibleScore(
     if (clauseDed === null) {
       // No clause data to compare, neutral
       totalScore += 70;
-    } else if (quoteDed < clauseDed) {
+    } else if (quoteDed.kind !== clauseDed.kind) {
+      // Do not compare raw percentage (e.g. 10%) against fixed COP/SMMLV amount
+      totalScore += 70;
+    } else if (quoteDed.value < clauseDed.value) {
       // Quote deductible is BETTER (lower) than clause - suspicious
       totalScore += 40;
-    } else if (quoteDed > clauseDed) {
+    } else if (quoteDed.value > clauseDed.value) {
       // Quote deductible is HIGHER than clause - unfavorable
       totalScore += 60;
     } else {
@@ -854,7 +880,12 @@ function calculateWarrantyScore(crossRefResults: CrossReferenceResult[]): number
 // Helper Functions
 // ====================
 
-function parseDeductibleValue(deducibleText: string): number | null {
+interface DeductibleMetric {
+  kind: 'percentage' | 'amount';
+  value: number;
+}
+
+function parseStructuredDeductibleMetric(deducibleText: string): DeductibleMetric | null {
   if (
     !deducibleText ||
     deducibleText === 'No aplica' ||
@@ -870,10 +901,10 @@ function parseDeductibleValue(deducibleText: string): number | null {
   }
 
   if (structure.normalized.isPercentageBased && structure.normalized.percentage > 0) {
-    return structure.normalized.percentage;
+    return { kind: 'percentage', value: structure.normalized.percentage };
   }
   if (structure.normalized.minAmount > 0) {
-    return structure.normalized.minAmount;
+    return { kind: 'amount', value: structure.normalized.minAmount };
   }
 
   return null;

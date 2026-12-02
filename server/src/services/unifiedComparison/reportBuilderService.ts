@@ -13,6 +13,7 @@ import { extractCanonicalInsurerName, isKnownCanonicalInsurer } from './insurerS
 import { semanticMatcher } from '../semanticMatcher';
 import { formatCOP } from '../../utils/formatCurrency';
 import { parseColombianCurrency } from '../../utils/currencyParser';
+import { getDomainIvaRate } from '../../shared/domainTaxRates';
 import quoteBasedAuditor from '../quoteBasedAuditor';
 
 import { FinancialBreakdown, MatrixRow, QuoteAnalysis, QuoteMetadata } from '../../types';
@@ -92,7 +93,12 @@ export interface UnifiedComparisonReport {
 export async function matrixRowsToComparisonReport(
   matrixRows: MatrixRow[],
   quoteFiles: Express.Multer.File[],
-  options?: { graphEnabled?: boolean; templateHintsEnabled?: boolean; domain?: InsuranceDomain }
+  options?: {
+    graphEnabled?: boolean;
+    templateHintsEnabled?: boolean;
+    domain?: InsuranceDomain;
+    referenceQuote?: ParsedQuote;
+  }
 ): Promise<UnifiedComparisonReport> {
   const domain = options?.domain ?? 'pyme';
   const rawFileInsurers = quoteFiles.map((f) => extractCanonicalInsurerName(f.originalname));
@@ -101,14 +107,22 @@ export async function matrixRowsToComparisonReport(
   const hasGoverningRefCol =
     matrixRows.some((r) => r.isGoverningReference || r.id === 'governing_document_column') ||
     (matrixInsurers[0]?.includes('(Referencia)') ?? false);
-  const governingOffset = hasGoverningRefCol ? 1 : 0;
-  const candidateMatrixInsurers = hasGoverningRefCol ? matrixInsurers.slice(1) : matrixInsurers;
+  const hasBaselineCol =
+    matrixRows.some(
+      (r) =>
+        r.isBaseline ||
+        r.id === 'baseline_column' ||
+        (Array.isArray(r.cells) && r.cells[0]?.isBaseline === true)
+    ) || (matrixInsurers[0]?.includes('(Póliza Actual)') ?? false);
+  const leadingRefOffset = hasGoverningRefCol || hasBaselineCol ? 1 : 0;
+  const candidateMatrixInsurers =
+    leadingRefOffset > 0 ? matrixInsurers.slice(leadingRefOffset) : matrixInsurers;
 
   const rawIndexMap =
     candidateMatrixInsurers.length > 0
       ? alignInsurerIndices(rawFileInsurers, candidateMatrixInsurers)
       : rawFileInsurers.map((_, idx) => idx);
-  const indexMap = rawIndexMap.map((mIdx) => (mIdx >= 0 ? mIdx + governingOffset : -1));
+  const indexMap = rawIndexMap.map((mIdx) => (mIdx >= 0 ? mIdx + leadingRefOffset : -1));
 
   const rawNamesWithMatrix = rawFileInsurers.map((fileInsurer, idx) => {
     const rawCandidateIdx = rawIndexMap[idx] ?? -1;
@@ -189,6 +203,8 @@ export async function matrixRowsToComparisonReport(
 
       let currentSection: string | undefined;
       const rowsToProcess: Array<{
+        rowId?: string;
+        sectionId?: number;
         label: string;
         value: string;
         deductible: string;
@@ -236,6 +252,8 @@ export async function matrixRowsToComparisonReport(
             : cell.notes || 'No especificado';
 
           rowsToProcess.push({
+            rowId: row.id,
+            sectionId: row.sectionId,
             label: row.label || 'Cobertura',
             value: value === 'No informado' || value === 'N.C.' ? 'No incluido' : value,
             deductible: deductibleVal,
@@ -248,7 +266,11 @@ export async function matrixRowsToComparisonReport(
 
       for (const r of rowsToProcess) {
         const row = matrixRows.find(
-          (matrixRow) => matrixRow.label === r.label && matrixRow.type === 'data'
+          (matrixRow) =>
+            matrixRow.type === 'data' &&
+            ((r.rowId && matrixRow.id === r.rowId) ||
+              (matrixRow.label === r.label &&
+                (r.sectionId === undefined || matrixRow.sectionId === r.sectionId)))
         );
         const graphEnabled = options?.graphEnabled ?? false;
         let graphMapping:
@@ -591,7 +613,9 @@ export async function matrixRowsToComparisonReport(
   };
 
   // Extract Financial Breakdown for each insurer
-  const isVida = domain === 'vida_grupo';
+  const ivaRate = getDomainIvaRate(domain);
+  const ivaDivisor = 1 + ivaRate;
+  const isTaxExempt = ivaRate === 0;
 
   const normalizeFinLabel = (lbl: string) =>
     lbl
@@ -641,10 +665,14 @@ export async function matrixRowsToComparisonReport(
     let rawIva = 0;
     let rawTotal = 0;
     let fallbackPremium = 0;
+    let detectedCurrency: 'COP' | 'USD' = 'COP';
 
     for (const row of financialRows) {
       const cell = row.cells[cellIdx];
       if (!cell || !cell.value) continue;
+      if (/\bUSD\b|US\$/i.test(cell.value)) {
+        detectedCurrency = 'USD';
+      }
       const num = parseColombianCurrency(cell.value);
       if (num === null || num <= 0) continue;
       if (domain === 'hogar' && num > 100_000_000) continue;
@@ -674,7 +702,7 @@ export async function matrixRowsToComparisonReport(
     let total = rawTotal;
 
     if (total > 0 && net === 0) {
-      if (isVida) {
+      if (isTaxExempt) {
         iva = 0;
         exp = 0;
         net = total;
@@ -684,7 +712,7 @@ export async function matrixRowsToComparisonReport(
           exp = Math.min(exp, subtotal);
           net = Math.max(0, subtotal - exp);
         } else {
-          const subtotal = Math.round(total / 1.19);
+          const subtotal = Math.round(total / ivaDivisor);
           iva = total - subtotal;
           exp = Math.min(exp, subtotal);
           net = Math.max(0, subtotal - exp);
@@ -692,28 +720,28 @@ export async function matrixRowsToComparisonReport(
       }
     } else if (net > 0 && total === 0) {
       const subtotal = net + exp;
-      iva = isVida ? 0 : iva > 0 ? iva : Math.round(subtotal * 0.19);
+      iva = isTaxExempt ? 0 : iva > 0 ? iva : Math.round(subtotal * ivaRate);
       total = subtotal + iva;
     } else if (net > 0 && total > 0) {
       if (total > net) {
         const subtotal = net + exp;
-        iva = isVida ? 0 : iva > 0 ? iva : Math.max(0, total - subtotal);
-        if (!isVida && Math.abs(net + exp + iva - total) > 2) {
+        iva = isTaxExempt ? 0 : iva > 0 ? iva : Math.max(0, total - subtotal);
+        if (!isTaxExempt && Math.abs(net + exp + iva - total) > 2) {
           iva = Math.max(0, total - (net + exp));
         }
       } else {
         const subtotal = net + exp;
-        iva = isVida ? 0 : Math.round(subtotal * 0.19);
+        iva = isTaxExempt ? 0 : Math.round(subtotal * ivaRate);
         total = subtotal + iva;
       }
     } else if (fallbackPremium > 0) {
-      if (isVida) {
+      if (isTaxExempt) {
         net = fallbackPremium;
         exp = 0;
         iva = 0;
         total = fallbackPremium;
       } else {
-        const subtotal = Math.round(fallbackPremium / 1.19);
+        const subtotal = Math.round(fallbackPremium / ivaDivisor);
         iva = fallbackPremium - subtotal;
         net = subtotal;
         exp = 0;
@@ -729,21 +757,67 @@ export async function matrixRowsToComparisonReport(
       iva,
       totalPayable: total,
       periodicity: 'ANUAL',
-      currency: 'COP',
+      currency: detectedCurrency,
     };
 
     intermediateQuotes[i]!.priceAnnual = total;
     intermediateQuotes[i]!.priceMonthly = Math.round(total / 12);
+    intermediateQuotes[i]!.currency = detectedCurrency;
     intermediateQuotes[i]!.expenses = exp;
     intermediateQuotes[i]!.fees = exp;
     intermediateQuotes[i]!.financialBreakdown = breakdown;
 
     intermediateQuotes[i]!.parsedQuote.priceAnnual = total;
     intermediateQuotes[i]!.parsedQuote.priceMonthly = Math.round(total / 12);
+    intermediateQuotes[i]!.parsedQuote.currency = detectedCurrency;
+    intermediateQuotes[i]!.parsedQuote.priceMonthly = Math.round(total / 12);
     intermediateQuotes[i]!.parsedQuote.expenses = exp;
     intermediateQuotes[i]!.parsedQuote.fees = exp;
     intermediateQuotes[i]!.parsedQuote.financialBreakdown = breakdown;
   }
+
+  let baselineQuote: ParsedQuote | undefined = options?.referenceQuote;
+  if (!baselineQuote && hasBaselineCol) {
+    let baselinePriceAnnual = 0;
+    const baselineCoverages: ParsedQuote['coverages'] = [];
+    for (const row of matrixRows) {
+      if (row.type !== 'data' || row.id?.startsWith('warning_')) continue;
+      const cell = row.cells?.[0];
+      if (!cell) continue;
+      if (row.sectionId === FINANCIAL_SECTION_ID) {
+        if (
+          row.id === 'premium_total' ||
+          /total\s*a\s*pagar|prima\s*total|total\s*anual/i.test(row.label || '')
+        ) {
+          const parsed = parseColombianCurrency(cell.value || '');
+          if (parsed && parsed > 0) baselinePriceAnnual = parsed;
+        }
+        continue;
+      }
+      if (cell.value && !cell.isExcluded && cell.value !== 'No informado') {
+        baselineCoverages.push({
+          name: row.label || 'Cobertura',
+          canonicalName: row.canonicalName || row.label || 'Cobertura',
+          value: cell.value,
+          deductible: cell.notes || 'No especificado',
+          confidence: cell.confidence ?? 100,
+        });
+      }
+    }
+    if (baselinePriceAnnual > 0 || baselineCoverages.length > 0) {
+      baselineQuote = {
+        insurerName: matrixInsurers[0] || 'Póliza Actual',
+        policyName: 'Póliza Actual',
+        priceAnnual: baselinePriceAnnual,
+        currency: 'COP',
+        coverages: baselineCoverages,
+        specialConditions: [],
+        parseConfidence: 100,
+        rawText: '',
+      };
+    }
+  }
+  const renewalContext = baselineQuote ? { baseline: baselineQuote } : undefined;
 
   const quotes: UnifiedQuote[] = await Promise.all(
     intermediateQuotes.map(async (iq) => {
@@ -753,7 +827,8 @@ export async function matrixRowsToComparisonReport(
         allParsedQuotes,
         undefined,
         undefined,
-        domain
+        domain,
+        renewalContext
       );
 
       const audit = quoteBasedAuditor.auditQuote(
@@ -791,6 +866,18 @@ export async function matrixRowsToComparisonReport(
         });
       }
 
+      const hasExtractedCoverage = iq.coverages.some(
+        (c) => c.value && c.value !== 'No incluido' && c.value !== 'No informado'
+      );
+      const isFailed = iq.priceAnnual <= 0 && !hasExtractedCoverage;
+      if (isFailed) {
+        combinedAlerts.unshift({
+          level: 'CRITICAL',
+          title: 'Error de extracción en cotización',
+          description: `No se pudieron extraer primas ni coberturas válidas para ${iq.insurerName}.`,
+        });
+      }
+
       const hasClauseDocument = await checkClauseDocumentExists(iq.insurerName);
 
       return {
@@ -806,12 +893,17 @@ export async function matrixRowsToComparisonReport(
         coverages: iq.coverages,
         alerts: combinedAlerts,
         scoringBreakdown: scoringResult.breakdown as unknown as Record<string, number>,
-        clientAnalysis: audit.summary || `Análisis para ${iq.insurerName}`,
-        technicalAnalysis: `Puntaje de cobertura: ${scoringResult.breakdown.coverage}/100. Deducibles: ${scoringResult.breakdown.deductibles}/100.`,
-        score: scoringResult.totalScore,
+        clientAnalysis: isFailed
+          ? `Error de extracción: no se obtuvieron datos válidos para ${iq.insurerName}.`
+          : audit.summary || `Análisis para ${iq.insurerName}`,
+        technicalAnalysis: isFailed
+          ? 'Extracción fallida (sin prima ni coberturas válidas).'
+          : `Puntaje de cobertura: ${scoringResult.breakdown.coverage}/100. Deducibles: ${scoringResult.breakdown.deductibles}/100.`,
+        score: isFailed ? 0 : scoringResult.totalScore,
+        isFailed,
         extractionConfidence: iq.avgCellConfidence,
-        needsReview: iq.avgCellConfidence < 70,
-        isCritical: iq.avgCellConfidence < 50,
+        needsReview: isFailed || iq.avgCellConfidence < 70,
+        isCritical: isFailed || iq.avgCellConfidence < 50,
         isRagAvailable: hasClauseDocument,
         validationFlags: [],
         validationSummary: `Confianza de extracción: ${iq.avgCellConfidence}%. ${iq.coverages.length} coberturas procesadas.`,
@@ -852,8 +944,16 @@ export async function matrixRowsToComparisonReport(
     })
   );
 
-  quotes.sort((a, b) => b.score - a.score);
-  const bestQuote = quotes[0];
+  quotes.sort((a, b) => {
+    const aFailed = (a as UnifiedQuote & { isFailed?: boolean }).isFailed ? 1 : 0;
+    const bFailed = (b as UnifiedQuote & { isFailed?: boolean }).isFailed ? 1 : 0;
+    if (aFailed !== bFailed) return aFailed - bFailed;
+    return b.score - a.score;
+  });
+  const bestQuote =
+    quotes.find((q) => !(q as UnifiedQuote & { isFailed?: boolean }).isFailed && q.priceAnnual > 0) ||
+    quotes.find((q) => !(q as UnifiedQuote & { isFailed?: boolean }).isFailed) ||
+    quotes[0];
 
   const alignedMatrixRows = alignMatrixRowsToQuotes(matrixRows, quotes, domain);
   const regulatoryBacking = buildRegulatoryBackingPayload(quotes, domain);

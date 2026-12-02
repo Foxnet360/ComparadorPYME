@@ -83,6 +83,26 @@ export function mergeComparisonResults(
     : [];
   const incomingMatrix: MatrixRow[] = Array.isArray(incoming.matrix) ? incoming.matrix : [];
 
+  const hasBaselineCol = existingMatrix.some(
+    (r) =>
+      r.isBaseline ||
+      r.id === 'baseline_column' ||
+      (Array.isArray(r.cells) && r.cells[0]?.isBaseline === true)
+  );
+  const hasGoverningRefCol = existingMatrix.some(
+    (r) =>
+      r.isGoverningReference ||
+      r.id === 'governing_document_column' ||
+      (Array.isArray(r.cells) && r.cells[0]?.isGoverningReference === true)
+  );
+  const leadingRefCols =
+    hasBaselineCol ||
+    hasGoverningRefCol ||
+    existingMatrix.some((r) => r.type === 'data' && r.cells.length === existingCount + 1)
+      ? 1
+      : 0;
+  const existingTotalCols = existingCount + leadingRefCols;
+
   if (incomingMatrix.length > 0 && incomingCount > 0) {
     const incomingDataByKey = new Map<string, MatrixRow>();
     const incomingHeaders: MatrixRow[] = [];
@@ -119,7 +139,7 @@ export function mergeComparisonResults(
             }));
         existingMatrix[i] = {
           ...row,
-          cells: [...padCells(row.cells, existingCount, 'Aseguradora'), ...inCells],
+          cells: [...padCells(row.cells, existingTotalCols, 'Aseguradora'), ...inCells],
         };
       } else if (row.type === 'data') {
         const key = normalizeRowKey(row);
@@ -132,7 +152,7 @@ export function mergeComparisonResults(
           : Array.from({ length: incomingCount }, () => emptyMatrixCell());
         existingMatrix[i] = {
           ...row,
-          cells: [...padCells(row.cells, existingCount), ...inCells],
+          cells: [...padCells(row.cells, existingTotalCols), ...inCells],
         };
       }
     }
@@ -144,11 +164,22 @@ export function mergeComparisonResults(
       if (key && matchedIncomingKeys.has(key)) continue;
       if (key) matchedIncomingKeys.add(key);
 
+      const leadingRefCells =
+        leadingRefCols > 0
+          ? [
+              {
+                value: 'No informado',
+                isExcluded: true,
+                isWinner: false,
+                ...(hasBaselineCol ? { isBaseline: true } : { isGoverningReference: true }),
+              },
+            ]
+          : [];
       const leadingEmpty = Array.from({ length: existingCount }, () => emptyMatrixCell());
       const trailingIncoming = padCells(inRow.cells, incomingCount);
       existingMatrix.push({
         ...inRow,
-        cells: [...leadingEmpty, ...trailingIncoming],
+        cells: [...leadingRefCells, ...leadingEmpty, ...trailingIncoming],
       });
     }
   }
