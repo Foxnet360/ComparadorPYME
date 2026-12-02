@@ -97,6 +97,11 @@ export const storageService = {
     await dbService.clearLegacyUsersStore();
   },
 
+  /** Clear local IndexedDB tenant caches on logout or user switch. */
+  clearUserCaches: async (): Promise<void> => {
+    await Promise.all([dbService.clear('clients'), dbService.clear('history')]);
+  },
+
   // --- CLIENTS ---
   getClients: async (): Promise<Client[]> => {
     if (
@@ -128,7 +133,8 @@ export const storageService = {
           };
         });
 
-        // Sync and cache cloud clients to local IndexedDB in parallel
+        // Replace local IndexedDB clients cache to prevent cross-tenant leakage on user switch
+        await dbService.clear('clients');
         await Promise.all(
           cloudClients
             .filter((client) => Boolean(client && client.id))

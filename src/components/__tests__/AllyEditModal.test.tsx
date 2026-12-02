@@ -61,7 +61,7 @@ describe('AllyEditModal — Intermediary logo & format requirements', () => {
       <AllyEditModal isOpen={true} onClose={vi.fn()} ally={mockAlly} onUpdate={onUpdateMock} />
     );
 
-    const submitBtn = screen.getByRole('button', { name: /Actualizar Correduría/i });
+    const submitBtn = screen.getByRole('button', { name: /Actualizar Firma Corredora/i });
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
@@ -86,7 +86,7 @@ describe('AllyEditModal — Intermediary logo & format requirements', () => {
     const removeBtn = screen.getByRole('button', { name: /Quitar/i });
     fireEvent.click(removeBtn);
 
-    const submitBtn = screen.getByRole('button', { name: /Actualizar Correduría/i });
+    const submitBtn = screen.getByRole('button', { name: /Actualizar Firma Corredora/i });
     fireEvent.click(submitBtn);
 
     await waitFor(() => {

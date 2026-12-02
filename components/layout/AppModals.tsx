@@ -6,7 +6,6 @@ import type { ComparisonReport, UserProfile } from '../../types';
 
 const ChatBot = lazy(() => import('../ChatBot'));
 const ProfileScreen = lazy(() => import('../ProfileScreen'));
-const ClauseAdmin = lazy(() => import('../ClauseAdmin'));
 
 interface AppModalsProps {
   currentUser: UserProfile | null;
@@ -15,8 +14,6 @@ interface AppModalsProps {
   setChatOpen: (open: boolean) => void;
   showProfile: boolean;
   setShowProfile: (show: boolean) => void;
-  showClauseAdmin: boolean;
-  setShowClauseAdmin: (show: boolean) => void;
   showLegalModal: boolean;
   setShowLegalModal: (show: boolean) => void;
   legalTab: LegalTabType;
@@ -32,8 +29,6 @@ export const AppModals: React.FC<AppModalsProps> = ({
   setChatOpen,
   showProfile,
   setShowProfile,
-  showClauseAdmin,
-  setShowClauseAdmin,
   showLegalModal,
   setShowLegalModal,
   legalTab,
@@ -49,11 +44,6 @@ export const AppModals: React.FC<AppModalsProps> = ({
           onUpdateProfile={updateUser}
           onClose={() => setShowProfile(false)}
         />
-      </Suspense>
-    )}
-    {showClauseAdmin && (
-      <Suspense fallback={null}>
-        <ClauseAdmin currentUser={currentUser} onClose={() => setShowClauseAdmin(false)} />
       </Suspense>
     )}
     <Suspense fallback={null}>

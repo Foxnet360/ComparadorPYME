@@ -45,7 +45,7 @@ export const AllyCreateModal: React.FC<AllyCreateModalProps> = ({ isOpen, onClos
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl animate-in zoom-in-95">
         <div className="flex justify-between items-center border-b pb-3">
-          <h3 className="font-bold text-slate-900">Registrar Nueva Correduría Aliada</h3>
+          <h3 className="font-bold text-slate-900">Registrar Nueva Firma Corredora Aliada</h3>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
             <X size={18} />
           </button>
@@ -54,7 +54,7 @@ export const AllyCreateModal: React.FC<AllyCreateModalProps> = ({ isOpen, onClos
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-              Nombre de la Correduría
+              Nombre de la Firma Corredora
             </label>
             <input
               type="text"

@@ -22,6 +22,7 @@ import {
   FolderKanban,
 } from 'lucide-react';
 import { LegalModal } from './legal/LegalModal';
+import { InsurerLogo } from './common/InsurerLogo';
 import {
   CAPABILITIES,
   CSA_BENEFITS,
@@ -124,7 +125,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 onClick={() => scrollToSection('brokers-solution')}
                 className="text-slate-600 hover:text-indigo-600 text-sm font-semibold transition-colors"
               >
-                Para tu Correduría
+                Para su Firma Corredora
               </button>
               <button
                 onClick={() => scrollToSection('domains')}
@@ -234,16 +235,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
 
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight leading-[1.12] mb-6">
-                Cierra más licitaciones con auditorías que{' '}
+                Compara cotizaciones de aseguradoras con auditorías que{' '}
                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-900">
-                  ninguna aseguradora puede refutar
+                  ninguna compañía puede refutar
                 </span>
               </h1>
 
               <p className="text-base sm:text-lg text-slate-600 mb-8 leading-relaxed max-w-2xl mx-auto lg:mx-0">
-                Sube las cotizaciones en PDF de tus clientes y en{' '}
-                <strong>menos de 2 minutos</strong> obtén un cuadro comparativo bidireccional que
-                cruza cada cobertura, deducible y exclusión contra los{' '}
+                Diseñado para técnicos analistas y asesores de seguros: cargue las cotizaciones en
+                PDF y en <strong>menos de 2 minutos</strong> obtenga un cuadro comparativo
+                bidireccional que cruza cada amparo, deducible y exclusión contra los{' '}
                 <strong>clausulados reales registrados</strong> y el marco legal colombiano (Ley
                 675, Ley 80, Res. 244).
               </p>
@@ -391,7 +392,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     </p>
                     <div className="flex items-center justify-between text-[10px] text-indigo-200 border-t border-indigo-800/80 pt-2">
                       <span className="text-emerald-400 font-bold flex items-center gap-1">
-                        <Check size={12} /> Argumento ganador para licitación
+                        <Check size={12} /> Objeción técnica sustentada
                       </span>
                       <span className="underline font-semibold cursor-pointer hover:text-white">
                         Ver texto resaltado →
@@ -431,7 +432,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-8">
             Auditoría cruzada compatible con las principales aseguradoras autorizadas en Colombia
           </p>
-          <div className="flex flex-wrap justify-center items-center gap-8 md:gap-14 opacity-75">
+          <div className="flex flex-wrap justify-center items-center gap-4 md:gap-6">
             {[
               'SURA',
               'MAPFRE',
@@ -444,12 +445,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               'Zurich',
               'La Previsora',
             ].map((name, idx) => (
-              <span
+              <div
                 key={idx}
-                className="text-lg md:text-xl font-black text-slate-600 hover:text-indigo-600 transition-colors"
+                className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl border border-slate-200/90 bg-slate-50/70 hover:border-indigo-300 hover:bg-indigo-50/40 transition-colors"
               >
-                {name}
-              </span>
+                <InsurerLogo
+                  insurerName={name}
+                  size="sm"
+                  showName
+                  className="text-slate-700 font-bold text-sm"
+                />
+              </div>
             ))}
           </div>
         </div>
@@ -469,12 +475,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <span>Diseñado para Intermediarios de Seguros</span>
             </div>
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight mb-4">
-              La plataforma central de auditoría y cartera para tu Correduría
+              La plataforma central de auditoría y cartera para su Firma Corredora
             </h2>
             <p className="text-base sm:text-lg text-slate-300 leading-relaxed">
-              Equipa a tus directores técnicos y analistas comerciales con una herramienta que
-              profesionaliza la entrega ante clientes corporativos, protege tus renovaciones y
-              mantiene tus cuentas organizadas.
+              Equipe a sus directores técnicos y analistas comerciales con una herramienta que
+              profesionaliza la entrega ante clientes corporativos, protege sus renovaciones y
+              mantiene sus cuentas organizadas.
             </p>
           </div>
 
@@ -767,7 +773,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               Transformación Operativa
             </h2>
             <p className="text-3xl sm:text-4xl font-black tracking-tight">
-              ¿Por qué las mejores corredurías abandonaron el análisis manual en Excel?
+              ¿Por qué las firmas corredoras líderes abandonaron el análisis manual en Excel?
             </p>
           </div>
 

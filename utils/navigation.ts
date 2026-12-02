@@ -11,6 +11,7 @@ const VIEW_TO_PATH: Record<AppView, string> = {
   REPORT: '/report',
   CLIENTS: '/clients',
   INSURERS: '/insurers',
+  CLAUSES: '/clauses',
   ANALYTICS: '/analytics',
   USERS: '/users',
   PORTFOLIO: '/portfolio',
@@ -43,6 +44,9 @@ export function resolveRouteFromLocation(
   const queryView = searchParams.get('view') as AppView | null;
   if (queryView && queryView in VIEW_TO_PATH) {
     return { view: queryView, renewalId: null };
+  }
+  if (searchParams.get('clauseAdmin') === '1') {
+    return { view: 'CLAUSES', renewalId: null };
   }
   if (searchParams.get('demo') === '1') {
     return { view: 'DASHBOARD', renewalId: null };

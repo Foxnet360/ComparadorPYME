@@ -943,7 +943,7 @@ export const PEDAGOGICAL_TOOLTIPS_CATALOG: PedagogicalExplanation[] = [
     category: 'deductible',
     keywords: ['sin deducible', 'no aplica', '0%', '100% indemnizacion', 'cero deducible'],
     whatItCovers:
-      'Significa que el asegurado no tiene que asumir ningún copago ni franquicia económica cuando ocurre un siniestro amparado bajo esta cobertura.',
+      'Significa que el asegurado no tiene que asumir ningún deducible ni participación económica cuando ocurre un siniestro amparado bajo esta cobertura.',
     claimImpact:
       'La aseguradora indemniza el 100% de la pérdida demostrada hasta el límite asegurado, sin descontar pesos ni salarios mínimos.',
     comparisonTip:
@@ -1266,7 +1266,7 @@ export function findPedagogicalExplanation(
       category: 'deductible',
       keywords: [],
       whatItCovers:
-        'Representa la participación económica (franquicia o copago) que asume el asegurado de su propio bolsillo en caso de ocurrir un siniestro amparado bajo este concepto.',
+        'Representa la participación económica (deducible o franquicia en ramos aplicables) que asume el asegurado de su propio patrimonio en caso de ocurrir un siniestro amparado bajo este concepto.',
       claimImpact:
         'La aseguradora descuenta este valor del monto total de la pérdida aprobada; un deducible menor implica una mayor transferencia real del riesgo a la aseguradora.',
       comparisonTip:

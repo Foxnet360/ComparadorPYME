@@ -113,7 +113,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
               email: m.user_id.includes('@') ? m.user_id : `${m.user_id}@correduria.com`,
               role: m.role,
               allyId: m.org_id,
-              allyName: orgMap.get(m.org_id) || 'Correduría Aliada',
+              allyName: orgMap.get(m.org_id) || 'Firma Corredora Aliada',
               status: 'ACTIVE',
               createdAt: m.created_at ? m.created_at.split('T')[0]! : '2026-01-01',
             }));
@@ -168,7 +168,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
     allyId: string;
   }) => {
     const selectedAlly = alliesList.find((a) => a.id === userData.allyId) ||
-      alliesList[0] || { id: userData.allyId, name: 'Correduría General' };
+      alliesList[0] || { id: userData.allyId, name: 'Firma Corredora General' };
 
     setFeedback(null);
     try {
@@ -321,14 +321,14 @@ export const UserManagement: React.FC<UserManagementProps> = ({
       if (!createdAlly) {
         setFeedback({
           type: 'error',
-          message: 'No se pudo registrar la correduría aliada en el servidor.',
+          message: 'No se pudo registrar la firma corredora aliada en el servidor.',
         });
         return;
       }
       setAlliesList((prev) => [...prev, createdAlly]);
       setFeedback({
         type: 'success',
-        message: `Correduría aliada "${allyData.name}" registrada exitosamente.`,
+        message: `Firma corredora aliada "${allyData.name}" registrada exitosamente.`,
       });
     } catch (err: unknown) {
       setFeedback({
@@ -336,7 +336,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
         message:
           err instanceof Error
             ? err.message
-            : 'No se pudo registrar la correduría aliada en el servidor.',
+            : 'No se pudo registrar la firma corredora aliada en el servidor.',
       });
     }
   };
@@ -400,7 +400,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
       );
       setFeedback({
         type: 'success',
-        message: `Correduría "${updates.name}" y sus políticas comerciales actualizadas exitosamente.`,
+        message: `Firma corredora "${updates.name}" y sus políticas comerciales actualizadas exitosamente.`,
       });
       setShowEditAllyModal(false);
       setEditingAlly(null);
@@ -408,7 +408,9 @@ export const UserManagement: React.FC<UserManagementProps> = ({
       setFeedback({
         type: 'error',
         message:
-          err instanceof Error ? err.message : 'Error al actualizar información de la correduría',
+          err instanceof Error
+            ? err.message
+            : 'Error al actualizar información de la firma corredora',
       });
       throw err;
     }
@@ -416,8 +418,8 @@ export const UserManagement: React.FC<UserManagementProps> = ({
 
   const handleDeleteAlly = (allyId: string, allyName: string) => {
     setPendingConfirm({
-      title: 'Confirmar eliminación de correduría',
-      message: `¿Está seguro de eliminar la correduría "${allyName}"? Esta acción desvinculará sus registros asociados.`,
+      title: 'Confirmar eliminación de firma corredora',
+      message: `¿Está seguro de eliminar la firma corredora "${allyName}"? Esta acción desvinculará sus registros asociados.`,
       onConfirm: async () => {
         setIsSubmitting(true);
         try {
@@ -425,12 +427,12 @@ export const UserManagement: React.FC<UserManagementProps> = ({
           setAlliesList(alliesList.filter((a) => a.id !== allyId));
           setFeedback({
             type: 'success',
-            message: `Correduría "${allyName}" eliminada correctamente del sistema.`,
+            message: `Firma corredora "${allyName}" eliminada correctamente del sistema.`,
           });
         } catch (err: unknown) {
           setFeedback({
             type: 'error',
-            message: err instanceof Error ? err.message : 'Error eliminando correduría',
+            message: err instanceof Error ? err.message : 'Error eliminando firma corredora',
           });
         } finally {
           setIsSubmitting(false);
@@ -456,8 +458,8 @@ export const UserManagement: React.FC<UserManagementProps> = ({
           </div>
           <p className="text-slate-500 text-sm mt-1">
             {normalizedRole === 'super_admin'
-              ? 'Administre usuarios globales, roles y corredurías asociadas en la plataforma'
-              : 'Administre los analistas técnicos pertenecientes a su correduría'}
+              ? 'Administre usuarios globales, roles y firmas corredoras asociadas en la plataforma'
+              : 'Administre los analistas técnicos pertenecientes a su firma corredora'}
           </p>
         </div>
 
@@ -546,12 +548,12 @@ export const UserManagement: React.FC<UserManagementProps> = ({
               }`}
             >
               <Building2 size={16} />
-              <span>Corredurías Aliadas ({alliesList.length})</span>
+              <span>Firmas Corredoras Aliadas ({alliesList.length})</span>
             </button>
           </div>
         ) : (
           <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-            Analistas Asignados a su Correduría
+            Analistas Asignados a su Firma Corredora
           </div>
         )}
 
@@ -587,7 +589,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                     <th className="px-6 py-4">Usuario</th>
                     <th className="px-6 py-4">Correo</th>
                     <th className="px-6 py-4">Rol Asignado</th>
-                    <th className="px-6 py-4">Aliado / Correduría</th>
+                    <th className="px-6 py-4">Aliado / Firma Corredora</th>
                     <th className="px-6 py-4">Estado</th>
                     <th className="px-6 py-4 text-right">Acciones</th>
                   </tr>
@@ -702,7 +704,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-50 text-slate-500 font-semibold uppercase text-xs tracking-wider">
                   <tr>
-                    <th className="px-6 py-4">Correduría / Aliado</th>
+                    <th className="px-6 py-4">Firma Corredora / Aliado</th>
                     <th className="px-6 py-4">NIT</th>
                     <th className="px-6 py-4">Contacto / Tel</th>
                     <th className="px-6 py-4">Fecha Alta</th>

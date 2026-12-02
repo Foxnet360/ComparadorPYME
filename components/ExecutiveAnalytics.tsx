@@ -145,7 +145,7 @@ export const ExecutiveAnalytics: React.FC<ExecutiveAnalyticsProps> = ({
                     ? 'bg-indigo-600 text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
-                title="Simular vista de Director de Correduría"
+                title="Simular vista de Director de Firma Corredora"
               >
                 <Building2 size={14} />
                 <span>Admin Aliado</span>
@@ -170,7 +170,7 @@ export const ExecutiveAnalytics: React.FC<ExecutiveAnalyticsProps> = ({
             <Lock size={14} className="text-slate-400" />
             <span>
               {role === 'ally_admin'
-                ? 'Perfil: Director de Correduría'
+                ? 'Perfil: Director de Firma Corredora'
                 : 'Perfil: Técnico Analista'}
             </span>
           </div>
@@ -205,7 +205,7 @@ export const ExecutiveAnalytics: React.FC<ExecutiveAnalyticsProps> = ({
               {role === 'super_admin'
                 ? 'Modo: Administrador General de Plataforma (Global Multi-Aliado & DaaS Core)'
                 : role === 'ally_admin'
-                  ? 'Modo: Director Técnico / Admin de Correduría'
+                  ? 'Modo: Director Técnico / Admin de Firma Corredora'
                   : 'Modo: Autogestión de Técnico Analista'}
             </div>
             <div className="text-base font-bold">
@@ -295,7 +295,9 @@ export const ExecutiveAnalytics: React.FC<ExecutiveAnalyticsProps> = ({
                   {data.totalComparisons}
                 </div>
                 <div className="text-xs text-slate-500 mt-1">
-                  {role === 'super_admin' ? 'En todas las corredurías' : 'Estudios procesados'}
+                  {role === 'super_admin'
+                    ? 'En todas las firmas corredoras'
+                    : 'Estudios procesados'}
                 </div>
               </div>
               <div className="p-3 bg-indigo-50 text-indigo-600 rounded-xl">

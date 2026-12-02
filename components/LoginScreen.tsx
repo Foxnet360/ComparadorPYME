@@ -208,7 +208,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess, onRegisterCli
                     className="w-full py-2.5 px-3 bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 rounded-xl text-xs font-bold transition-all flex items-center justify-between shadow-xs"
                   >
                     <div className="text-left">
-                      <div>👔 Admin de Aliado (Director Correduría)</div>
+                      <div>👔 Admin de Aliado (Director Firma Corredora)</div>
                       <div className="text-[10px] font-normal text-blue-600 font-mono">
                         director@prueba.com
                       </div>

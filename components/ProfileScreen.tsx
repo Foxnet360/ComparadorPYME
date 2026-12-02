@@ -219,7 +219,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ currentUser, onUpdateProf
               }`}
             >
               <User className="h-4 w-4" />
-              <span>Datos de Correduría</span>
+              <span>Datos de la Firma Corredora</span>
             </button>
             <button
               type="button"
@@ -481,7 +481,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ currentUser, onUpdateProf
                     <div>
                       <h4 className="text-sm font-bold text-indigo-900 flex items-center gap-1.5">
                         <FileText className="h-4 w-4 text-indigo-600" />
-                        Políticas Comerciales de la Correduría
+                        Políticas Comerciales de la Firma Corredora
                       </h4>
                       <p className="text-xs text-indigo-700 mt-1 max-w-xl">
                         Estas condiciones se inyectan automáticamente en la portada y páginas de

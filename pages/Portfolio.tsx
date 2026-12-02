@@ -175,6 +175,32 @@ const Portfolio: React.FC<PortfolioProps> = ({ onOpenRenewal, currentUserRole })
       {error && <p role="alert">Error al cargar el portafolio: {error}</p>}
       {actionError && <p role="alert">{actionError}</p>}
 
+      {renewals.length > 0 && (
+        <div
+          aria-label="Resumen de renovaciones activas"
+          className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-indigo-50/70 border border-indigo-200 rounded-xl p-4"
+        >
+          {(
+            [
+              ['detected', 'Detectadas'],
+              ['notified', 'Notificadas'],
+              ['in_review', 'En revisión activa'],
+              ['quoted', 'Cotizadas'],
+            ] as const
+          ).map(([state, label]) => {
+            const count = renewals.filter((r) => r.state === state).length;
+            return (
+              <div key={state} className="bg-white rounded-lg border border-indigo-100 px-3 py-2">
+                <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  {label}
+                </span>
+                <span className="text-lg font-bold text-indigo-700">{count}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       <form onSubmit={handleCreateClient} className="flex flex-wrap items-end gap-3">
         <div>
           <label htmlFor="new-client-name" className="block text-sm font-medium text-slate-700">

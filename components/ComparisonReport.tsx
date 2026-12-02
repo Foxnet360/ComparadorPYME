@@ -142,6 +142,7 @@ const ComparisonReport: React.FC<ComparisonReportProps> = ({
           viewMode={viewMode}
           domain={report.domain}
           perQuoteCompliance={report.regulatoryBacking?.perQuoteCompliance}
+          hasAdvancedAnalysis={hasAdvancedAnalysis}
           onCorrection={(q, correction) => handleApplyCorrection(q.id || q.insurerName, correction)}
           onNavigate={setActiveTab}
           onPromoteQuote={(q) => {

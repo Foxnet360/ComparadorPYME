@@ -212,7 +212,7 @@ export const DOMAINS_INFO: DomainCardInfo[] = [
       'Protección e Indemnización (P&I) para tripulación',
     ],
     sampleCoverage: 'Casco y Máquinas Institute Time Clauses (Hulls)',
-    sampleDeductible: 'Franquicia deducible por evento',
+    sampleDeductible: 'Deducible o franquicia por evento',
   },
 ];
 
@@ -302,9 +302,9 @@ export const CSA_BENEFITS: string[] = [
 
 export const TESTIMONIALS: TestimonialItem[] = [
   {
-    text: 'En una licitación de copropiedad con 4 aseguradoras, el dictamen del Abogado Virtual detectó que dos propuestas omitían la reconstrucción obligatoria del Art. 15. Ganamos la cuenta de inmediato demostrando la falta técnica de la competencia.',
+    text: 'En un estudio de copropiedad con 4 aseguradoras, el dictamen del Abogado Virtual detectó que dos propuestas omitían la reconstrucción obligatoria del Art. 15. Ganamos la cuenta de inmediato demostrando la falta técnica de la competencia.',
     author: 'Carlos Rodríguez',
-    role: 'Director Técnico de Correduría',
+    role: 'Director Técnico de Firma Corredora',
     rating: 5,
   },
   {

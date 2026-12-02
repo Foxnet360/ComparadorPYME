@@ -3,12 +3,10 @@ import React, { createContext, useContext, useState, useCallback, useRef } from 
 interface UIContextType {
   chatOpen: boolean;
   showProfile: boolean;
-  showClauseAdmin: boolean;
   clientSelectorOpen: boolean;
   toast: { message: string; type: 'success' | 'error' | 'info' } | null;
   setChatOpen: (open: boolean) => void;
   setShowProfile: (show: boolean) => void;
-  setShowClauseAdmin: (show: boolean) => void;
   setClientSelectorOpen: (open: boolean) => void;
   showToast: (message: string, type?: 'success' | 'error' | 'info') => void;
   clearToast: () => void;
@@ -22,7 +20,6 @@ export const UIProvider: React.FC<{ children: React.ReactNode }> = ({ children }
 
   const [chatOpen, setChatOpen] = useState(hasParam('chat'));
   const [showProfile, setShowProfile] = useState(hasParam('profile'));
-  const [showClauseAdmin, setShowClauseAdmin] = useState(hasParam('clauseAdmin'));
   const [clientSelectorOpen, setClientSelectorOpen] = useState(false);
   const [toast, setToast] = useState<{
     message: string;
@@ -54,12 +51,10 @@ export const UIProvider: React.FC<{ children: React.ReactNode }> = ({ children }
       value={{
         chatOpen,
         showProfile,
-        showClauseAdmin,
         clientSelectorOpen,
         toast,
         setChatOpen,
         setShowProfile,
-        setShowClauseAdmin,
         setClientSelectorOpen,
         showToast,
         clearToast,

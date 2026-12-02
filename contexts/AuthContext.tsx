@@ -54,6 +54,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = useCallback(() => {
     void authService.signOut();
+    void storageService.clearUserCaches();
     setCurrentUser(null);
   }, []);
 

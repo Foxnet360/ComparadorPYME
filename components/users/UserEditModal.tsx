@@ -136,7 +136,7 @@ export const UserEditModal: React.FC<UserEditModalProps> = ({
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                  Aliado / Correduría Asignada
+                  Aliado / Firma Corredora Asignada
                 </label>
                 <select
                   value={allyId}
@@ -154,7 +154,7 @@ export const UserEditModal: React.FC<UserEditModalProps> = ({
           ) : (
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                Correduría Aliada
+                Firma Corredora Aliada
               </label>
               <input
                 type="text"

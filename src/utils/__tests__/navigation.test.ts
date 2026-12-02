@@ -12,6 +12,10 @@ describe('navigation utilities', () => {
       view: 'PORTFOLIO',
       renewalId: null,
     });
+    expect(resolveRouteFromLocation('/clauses', '')).toEqual({
+      view: 'CLAUSES',
+      renewalId: null,
+    });
     expect(resolveRouteFromLocation('/portfolio/renewals/ren-123', '')).toEqual({
       view: 'RENEWAL_DETAIL',
       renewalId: 'ren-123',
@@ -31,11 +35,16 @@ describe('navigation utilities', () => {
       view: 'RESET_PASSWORD',
       renewalId: null,
     });
+    expect(resolveRouteFromLocation('/', '?clauseAdmin=1')).toEqual({
+      view: 'CLAUSES',
+      renewalId: null,
+    });
   });
 
   it('builds canonical paths for views and renewal detail', () => {
     expect(buildPathForView('LANDING')).toBe('/');
     expect(buildPathForView('DASHBOARD')).toBe('/dashboard');
+    expect(buildPathForView('CLAUSES')).toBe('/clauses');
     expect(buildPathForView('RENEWAL_DETAIL', 'ren-456')).toBe('/portfolio/renewals/ren-456');
   });
 });

@@ -22,6 +22,7 @@ const ReportPage = lazy(() => import('./pages/ReportPage'));
 const ClientsPage = lazy(() => import('./pages/ClientsPage'));
 const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'));
 const UsersPage = lazy(() => import('./pages/UsersPage'));
+const ClausesPage = lazy(() => import('./pages/ClausesPage'));
 const InsurerManager = lazy(() =>
   import('./components/InsurerManager').then((m) => ({ default: m.InsurerManager }))
 );
@@ -42,16 +43,7 @@ const AppShell: React.FC = () => {
       onLogin: () => navigateTo('DASHBOARD', { replace: true }),
       onLogout: () => navigateTo('LANDING', { replace: true }),
     });
-  const {
-    chatOpen,
-    setChatOpen,
-    showProfile,
-    setShowProfile,
-    showClauseAdmin,
-    setShowClauseAdmin,
-    toast,
-    clearToast,
-  } = useUI();
+  const { chatOpen, setChatOpen, showProfile, setShowProfile, toast, clearToast } = useUI();
 
   const handledBoot = useRef(false);
   useEffect(() => {
@@ -111,7 +103,7 @@ const AppShell: React.FC = () => {
         onOpenAnalytics={() => navigateTo('ANALYTICS')}
         onOpenUsers={() => navigateTo('USERS')}
         onOpenInsurers={() => navigateTo('INSURERS')}
-        onOpenClauseAdmin={() => setShowClauseAdmin(true)}
+        onOpenClauseAdmin={() => navigateTo('CLAUSES')}
         onToggleChat={() => setChatOpen(!chatOpen)}
         onOpenProfile={() => setShowProfile(true)}
         onOpenLegal={() => navigateTo('LEGAL')}
@@ -119,8 +111,8 @@ const AppShell: React.FC = () => {
       />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full">
-        {currentView === 'CLIENTS' && (
-          <Suspense fallback={<ViewLoadingFallback />}>
+        <Suspense fallback={<ViewLoadingFallback />}>
+          {currentView === 'CLIENTS' && (
             <ClientsPage
               onSelectClientForAudit={() => navigateTo('ANALYZER')}
               onViewReport={(rep) => {
@@ -128,10 +120,8 @@ const AppShell: React.FC = () => {
                 navigateTo('REPORT');
               }}
             />
-          </Suspense>
-        )}
-        {(currentView === 'PORTFOLIO' || currentView === 'RENEWAL_DETAIL') && (
-          <Suspense fallback={<ViewLoadingFallback />}>
+          )}
+          {(currentView === 'PORTFOLIO' || currentView === 'RENEWAL_DETAIL') && (
             <PortfolioProvider>
               {currentView === 'PORTFOLIO' && (
                 <PortfolioPage
@@ -151,10 +141,8 @@ const AppShell: React.FC = () => {
                 />
               )}
             </PortfolioProvider>
-          </Suspense>
-        )}
-        {currentView === 'DASHBOARD' && (
-          <Suspense fallback={<ViewLoadingFallback />}>
+          )}
+          {currentView === 'DASHBOARD' && (
             <DashboardPage
               onNewAnalysis={() => startNewAnalysis()}
               onViewReport={(rep) => {
@@ -162,50 +150,41 @@ const AppShell: React.FC = () => {
                 navigateTo('REPORT');
               }}
             />
-          </Suspense>
-        )}
-        {currentView === 'ANALYTICS' && (
-          <Suspense fallback={<ViewLoadingFallback />}>
+          )}
+          {currentView === 'ANALYTICS' && (
             <AnalyticsPage
               onBackToDashboard={() => navigateTo('DASHBOARD')}
               currentUserRole={extendedUser?.role || 'ally_technical'}
             />
-          </Suspense>
-        )}
-        {currentView === 'USERS' && (
-          <Suspense fallback={<ViewLoadingFallback />}>
+          )}
+          {currentView === 'USERS' && (
             <UsersPage
               currentUserRole={extendedUser?.role || 'ally_technical'}
               currentAllyId={extendedUser?.allyId || ''}
               onClose={() => navigateTo('DASHBOARD')}
             />
-          </Suspense>
-        )}
-        {currentView === 'INSURERS' && (
-          <Suspense fallback={<ViewLoadingFallback />}>
-            <InsurerManager onBack={() => navigateTo('DASHBOARD')} />
-          </Suspense>
-        )}
-        {currentView === 'ANALYZER' && (
-          <Suspense fallback={<ViewLoadingFallback />}>
+          )}
+          {currentView === 'INSURERS' && <InsurerManager onBack={() => navigateTo('DASHBOARD')} />}
+          {currentView === 'CLAUSES' && (
+            <ClausesPage currentUser={currentUser} onBack={() => navigateTo('DASHBOARD')} />
+          )}
+          {currentView === 'ANALYZER' && (
             <AnalyzerPage onAnalysisComplete={() => navigateTo('REPORT')} />
-          </Suspense>
-        )}
-        {currentView === 'REPORT' && report && (
-          <Suspense fallback={<ViewLoadingFallback />}>
+          )}
+          {currentView === 'REPORT' && report && (
             <ReportPage
               onBackToDashboard={() => navigateTo('DASHBOARD')}
               onNewAudit={() => startNewAnalysis()}
               onOpenPortfolio={() => navigateTo('PORTFOLIO')}
             />
-          </Suspense>
-        )}
-        {currentView === 'REPORT' && !report && (
-          <MissingReportFallback
-            onBackToDashboard={() => navigateTo('DASHBOARD')}
-            onNewAudit={() => startNewAnalysis()}
-          />
-        )}
+          )}
+          {currentView === 'REPORT' && !report && (
+            <MissingReportFallback
+              onBackToDashboard={() => navigateTo('DASHBOARD')}
+              onNewAudit={() => startNewAnalysis()}
+            />
+          )}
+        </Suspense>
       </main>
 
       <AppFooter
@@ -222,8 +201,6 @@ const AppShell: React.FC = () => {
         setChatOpen={setChatOpen}
         showProfile={showProfile}
         setShowProfile={setShowProfile}
-        showClauseAdmin={showClauseAdmin}
-        setShowClauseAdmin={setShowClauseAdmin}
         showLegalModal={showLegalModal}
         setShowLegalModal={setShowLegalModal}
         legalTab={legalTab}

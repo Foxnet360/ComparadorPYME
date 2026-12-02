@@ -17,6 +17,7 @@ export type AppView =
   | 'REPORT'
   | 'CLIENTS'
   | 'INSURERS'
+  | 'CLAUSES'
   | 'ANALYTICS'
   | 'USERS'
   | 'PORTFOLIO'

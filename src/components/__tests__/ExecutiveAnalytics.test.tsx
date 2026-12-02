@@ -156,7 +156,7 @@ describe('ExecutiveAnalytics Component', () => {
     render(<ExecutiveAnalytics currentUserRole="ally_admin" />);
 
     await waitFor(() => {
-      expect(screen.getByText('Perfil: Director de Correduría')).toBeTruthy();
+      expect(screen.getByText('Perfil: Director de Firma Corredora')).toBeTruthy();
     });
 
     // Market Benchmark panel is rendered for ally_admin

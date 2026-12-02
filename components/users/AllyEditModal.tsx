@@ -142,7 +142,7 @@ export const AllyEditModal: React.FC<AllyEditModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-              Nombre de la Correduría / Intermediario
+              Nombre de la Firma Corredora / Intermediario
             </label>
             <input
               type="text"
@@ -266,7 +266,7 @@ export const AllyEditModal: React.FC<AllyEditModalProps> = ({
 
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-              Estado de la Correduría
+              Estado de la Firma Corredora
             </label>
             <select
               value={status}
@@ -427,7 +427,7 @@ export const AllyEditModal: React.FC<AllyEditModalProps> = ({
               disabled={isSubmitting}
               className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold hover:bg-indigo-700 disabled:opacity-50"
             >
-              {isSubmitting ? 'Guardando...' : 'Actualizar Correduría'}
+              {isSubmitting ? 'Guardando...' : 'Actualizar Firma Corredora'}
             </button>
           </div>
         </form>

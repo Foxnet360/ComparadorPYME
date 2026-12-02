@@ -4,7 +4,6 @@ import { SessionExpiredError } from '../services/apiClient';
 import { UserProfile } from '../types';
 import { InsurerLogo } from './common/InsurerLogo';
 import { ConfirmModal } from './common/ConfirmModal';
-import { Modal } from './common/Modal';
 import { ClauseUploadForm } from './clauses/ClauseUploadForm';
 import { ClausePreviewModal } from './clauses/ClausePreviewModal';
 import {
@@ -15,14 +14,15 @@ import {
   getDomainBadgeClass,
   type ClauseDocumentItem as Document,
 } from './clauses/clauseMetadata';
-import { Search, Eye, Trash2, Sparkles, BookOpen, X, Filter } from 'lucide-react';
+import { Search, Eye, Trash2, Sparkles, BookOpen, ChevronLeft, Filter } from 'lucide-react';
 
 interface ClauseAdminProps {
-  onClose: () => void;
+  onBack?: () => void;
+  onClose?: () => void;
   currentUser?: UserProfile | null;
 }
 
-export const ClauseAdmin: React.FC<ClauseAdminProps> = ({ onClose, currentUser }) => {
+export const ClauseAdmin: React.FC<ClauseAdminProps> = ({ onBack, onClose, currentUser }) => {
   const [documents, setDocuments] = useState<Document[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -254,45 +254,61 @@ export const ClauseAdmin: React.FC<ClauseAdminProps> = ({ onClose, currentUser }
     );
   };
 
+  const handleBack = onBack || onClose;
+
   return (
-    <Modal
-      isOpen={true}
-      onClose={() => {
-        if (!previewDoc && !pendingDeleteDoc) {
-          onClose();
-        }
-      }}
-      maxWidthClass="max-w-5xl"
-      containerClassName="max-h-[92vh] overflow-hidden flex flex-col border-slate-200/80"
-    >
-      {/* Header */}
-      <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/60">
+    <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
+      {/* Section Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="p-2 bg-indigo-600 text-white rounded-xl shadow-xs">
-            <BookOpen size={20} />
+          {handleBack && (
+            <button
+              type="button"
+              onClick={handleBack}
+              className="p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+              title="Volver"
+              aria-label="Volver"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+          )}
+          <div className="p-2.5 bg-indigo-50 text-indigo-600 rounded-2xl shrink-0">
+            <BookOpen size={24} />
           </div>
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-slate-900">
-              Librería de Clausulados y Condiciones
-            </h2>
-            <p className="text-xs text-slate-500">
-              Repositorio documental oficial para verificación técnica de exclusiones y deducibles
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+              Biblioteca de Clausulados y Condiciones
+            </h1>
+            <p className="text-sm text-slate-500 mt-0.5">
+              Repositorio documental oficial para verificación técnica de exclusiones, garantías y
+              deducibles
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
-          title="Cerrar ventana"
-          aria-label="Cerrar ventana"
-        >
-          <X size={20} />
-        </button>
+
+        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+          {[
+            { label: 'Total', value: filteredDocuments.length, cls: 'bg-slate-100 text-slate-700' },
+            {
+              label: 'Activos',
+              value: filteredDocuments.filter((d) => d.isActive).length,
+              cls: 'bg-emerald-50 text-emerald-700 border border-emerald-200/80',
+            },
+            {
+              label: 'Archivados',
+              value: filteredDocuments.filter((d) => !d.isActive).length,
+              cls: 'bg-slate-50 text-slate-600 border border-slate-200',
+            },
+          ].map((stat) => (
+            <span key={stat.label} className={`px-3 py-1.5 rounded-xl font-semibold ${stat.cls}`}>
+              {stat.label}: <strong>{stat.value}</strong>
+            </span>
+          ))}
+        </div>
       </div>
 
-      {/* Content Body */}
-      <div className="p-6 overflow-y-auto max-h-[calc(92vh-75px)] flex-1 space-y-6">
+      {/* Main Content */}
+      <div className="space-y-6">
         {error && (
           <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-xs flex items-center gap-2">
             <span>⚠️</span>
@@ -399,7 +415,7 @@ export const ClauseAdmin: React.FC<ClauseAdminProps> = ({ onClose, currentUser }
             No se encontraron clausulados con los filtros aplicados.
           </div>
         ) : (
-          <div className="overflow-x-auto overflow-y-hidden border border-slate-200/80 rounded-2xl shadow-xs">
+          <div className="overflow-x-auto overflow-y-hidden border border-slate-200 rounded-2xl shadow-sm bg-white">
             <table className="w-full min-w-[760px] border-collapse bg-white text-left">
               <thead className="bg-slate-50 border-b border-slate-200">
                 <tr>
@@ -497,31 +513,6 @@ export const ClauseAdmin: React.FC<ClauseAdminProps> = ({ onClose, currentUser }
             </table>
           </div>
         )}
-
-        {/* Stats Bar */}
-        <div className="text-xs text-slate-500 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <div className="flex items-center gap-4">
-            <span>
-              Total Documentos:{' '}
-              <strong className="text-slate-800">{filteredDocuments.length}</strong>
-            </span>
-            <span>
-              Activos:{' '}
-              <strong className="text-emerald-700">
-                {filteredDocuments.filter((d) => d.isActive).length}
-              </strong>
-            </span>
-            <span>
-              Archivados:{' '}
-              <strong className="text-slate-600">
-                {filteredDocuments.filter((d) => !d.isActive).length}
-              </strong>
-            </span>
-          </div>
-          <div className="text-[11px] text-slate-400">
-            Validación cruzada contra ontología multiramo v3.0
-          </div>
-        </div>
       </div>
 
       <ClausePreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />
@@ -538,7 +529,7 @@ export const ClauseAdmin: React.FC<ClauseAdminProps> = ({ onClose, currentUser }
         onConfirm={confirmDeleteDoc}
         onCancel={() => setPendingDeleteDoc(null)}
       />
-    </Modal>
+    </div>
   );
 };
 

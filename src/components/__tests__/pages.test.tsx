@@ -11,6 +11,7 @@ import ReportPage from '../../../pages/ReportPage';
 import ClientsPage from '../../../pages/ClientsPage';
 import AnalyticsPage from '../../../pages/AnalyticsPage';
 import UsersPage from '../../../pages/UsersPage';
+import ClausesPage from '../../../pages/ClausesPage';
 import type { ComparisonReport as ReportType } from '../../../types';
 
 vi.mock('../../../components/DomainSelector', () => ({
@@ -59,6 +60,11 @@ vi.mock('../../../components/ExecutiveAnalytics', () => ({
 vi.mock('../../../components/UserManagement', () => ({
   __esModule: true,
   default: () => <div data-testid="user-management" />,
+}));
+
+vi.mock('../../../components/ClauseAdmin', () => ({
+  __esModule: true,
+  default: () => <div data-testid="clause-admin" />,
 }));
 
 const noop = () => {};
@@ -153,5 +159,10 @@ describe('extracted pages (ARCH-1)', () => {
   it('UsersPage renders in isolation', async () => {
     render(<UsersPage currentUserRole="super_admin" currentAllyId="ally-100" onClose={noop} />);
     expect(await screen.findByTestId('user-management')).toBeTruthy();
+  });
+
+  it('ClausesPage renders in isolation', async () => {
+    render(<ClausesPage onBack={noop} />);
+    expect(await screen.findByTestId('clause-admin')).toBeTruthy();
   });
 });

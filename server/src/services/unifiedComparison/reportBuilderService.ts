@@ -15,6 +15,8 @@ import { formatCOP } from '../../utils/formatCurrency';
 import { parseColombianCurrency } from '../../utils/currencyParser';
 import { getDomainIvaRate } from '../../shared/domainTaxRates';
 import quoteBasedAuditor from '../quoteBasedAuditor';
+import { contextualRiskAnalyzer } from '../contextualRiskAnalyzer';
+import { warrantyComplianceAnalyzer } from '../warrantyComplianceAnalyzer';
 
 import { FinancialBreakdown, MatrixRow, QuoteAnalysis, QuoteMetadata } from '../../types';
 import { InsuranceDomain } from '../../types/domain';
@@ -929,8 +931,26 @@ export async function matrixRowsToComparisonReport(
           scoreImpact: 0,
         },
         deductibleAnalysis: null,
-        contextualRisk: null,
-        warrantyCompliance: null,
+        contextualRisk: (() => {
+          const exclusionTexts = [
+            ...(iq.coverages || []).filter((c) => !c.isPositive && c.name).map((c) => c.name),
+            ...(audit.missingCoverages || [])
+              .map((m) => `${m.categoryName}: ${m.reason}`)
+              .filter(Boolean),
+          ];
+          return exclusionTexts.length > 0
+            ? contextualRiskAnalyzer.contextualizeExclusions(exclusionTexts)
+            : null;
+        })(),
+        warrantyCompliance: (() => {
+          const conditionTexts =
+            iq.parsedQuote.specialConditions && iq.parsedQuote.specialConditions.length > 0
+              ? iq.parsedQuote.specialConditions
+              : (audit.specialConditions || []).map((c) => c.text).filter(Boolean);
+          return conditionTexts.length > 0
+            ? warrantyComplianceAnalyzer.analyzeConditions(conditionTexts)
+            : null;
+        })(),
         legalOpinion: null,
         quoteAudit: {
           deductibleRisks: audit.deductibleRisks,
